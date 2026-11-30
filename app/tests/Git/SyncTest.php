@@ -405,6 +405,26 @@ final class SyncTest extends TestCase
         $this->assertStringContainsString('fix agent running — copilot --resume='.$session, Sync::renderReports([$report]));
     }
 
+    public function testCodexResolverHandleIsPrefixed(): void
+    {
+        RepoHelper::commitFile($this->wt, 'feature.txt', "branch side\n", 'branch work');
+        RepoHelper::commitFile($this->other, 'feature.txt', "main side\n", 'clash');
+        RepoHelper::git($this->other, ['push', '-q', 'origin', 'main']);
+        $agents = new \Pablo\Tests\FakeAgents();
+
+        putenv('PABLO_AGENT_RUNTIME=codex');
+        try {
+            $report = $this->byBranch($this->sync()->syncProject($this->cfg, $this->store, true, $agents))['pr-1'];
+        } finally {
+            putenv('PABLO_AGENT_RUNTIME');
+        }
+
+        $session = (string) $agents->headless[0]['session'];
+        $this->assertSame('codex:'.$session, $report->agentHandle);
+        // Codex picks its thread id: until the run has written it, the picker.
+        $this->assertMatchesRegularExpression('#fix agent running — env \S+/codex/homes/pablo-session\S* codex resume --all#', Sync::renderReports([$report]));
+    }
+
     public function testConflictPromptUsesStackedBase(): void
     {
         $report = new \Pablo\Provider\Git\SyncReport(

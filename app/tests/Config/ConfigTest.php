@@ -716,6 +716,21 @@ YAML);
         $this->assertSame('claude-opus-5-5', $this->loader()->loadProjects($this->projectsDir)['mini']->defaultModel);
     }
 
+    public function testCodexRuntimeChecksTheModelId(): void
+    {
+        $this->write('mini.yaml', self::MINIMAL_PROJECT);
+        putenv('PABLO_AGENT_RUNTIME=codex');
+        try {
+            $message = $this->onlyProjectError();
+            $this->assertStringContainsString("default_model 'opencode-go/glm-5.3-flash' looks like an OpenCode provider/model id; agent_runtime codex", $message);
+
+            $this->write('mini.yaml', self::MINIMAL_PROJECT."default_model: gpt-6.2-astra\n");
+            $this->assertSame('gpt-6.2-astra', $this->loader()->loadProjects($this->projectsDir)['mini']->defaultModel);
+        } finally {
+            putenv('PABLO_AGENT_RUNTIME');
+        }
+    }
+
     public function testCopilotRuntimeChecksTheModelId(): void
     {
         $this->write('mini.yaml', self::MINIMAL_PROJECT);

@@ -5,7 +5,7 @@
 #   curl -fsSL https://getpablo.dev/installer | bash -s -- --runtime claude-code --backend orca
 #
 # PABLO is a single binary: no PHP, no Composer. This script detects the agent
-# runtimes (OpenCode, Claude Code, GitHub Copilot CLI) and the agent
+# runtimes (OpenCode, Claude Code, GitHub Copilot CLI, Codex CLI) and the agent
 # development environments (Orca, OpenChamber) that are installed, asks which
 # ones to use, downloads pablo-<os>-<arch> from the latest GitHub Release (or
 # --version), checks it against the release's sha256sums.txt, installs it as
@@ -74,6 +74,7 @@ runtime_command() {
     opencode) echo opencode ;;
     claude-code) echo claude ;;
     copilot) echo copilot ;;
+    codex) echo codex ;;
     esac
 }
 
@@ -82,6 +83,7 @@ runtime_label() {
     opencode) echo "OpenCode" ;;
     claude-code) echo "Claude Code" ;;
     copilot) echo "GitHub Copilot CLI" ;;
+    codex) echo "Codex CLI" ;;
     esac
 }
 
@@ -109,7 +111,7 @@ Usage: installer [options]
 
   --version <release>   release to install, by name (e.g. 20261114;
                         default: the latest)
-  --runtime <name>      opencode, claude-code or copilot
+  --runtime <name>      opencode, claude-code, copilot or codex
   --backend <name>      orca, openchamber or headless (OpenChamber: OpenCode only)
   --model <id>          the agents' default model, in the runtime's format
                         (e.g. sonnet for Claude Code; default: asked on a first
@@ -339,7 +341,7 @@ choose_runtime() {
     local found="" r default options
     options=()
     output "\nAgent runtimes" heading
-    for r in opencode claude-code copilot; do
+    for r in opencode claude-code copilot codex; do
         if command -v "$(runtime_command "$r")" >/dev/null 2>&1; then
             found="$found $r"
             ok "$(runtime_label "$r") found ($(command -v "$(runtime_command "$r")"))"
@@ -356,7 +358,7 @@ choose_runtime() {
     fi
 
     if [ -z "$found" ]; then
-        bad "No agent runtime found. PABLO needs one of OpenCode, Claude Code or GitHub Copilot CLI."
+        bad "No agent runtime found. PABLO needs one of OpenCode, Claude Code, GitHub Copilot CLI or Codex CLI."
         fail "Install one of them, then run this installer again. See $PREREQUISITES_URL"
     fi
 
@@ -665,8 +667,8 @@ main() {
     done
 
     case "$RUNTIME" in
-    "" | opencode | claude-code | copilot) ;;
-    *) fail "Unknown --runtime '$RUNTIME' (expected opencode, claude-code or copilot)." ;;
+    "" | opencode | claude-code | copilot | codex) ;;
+    *) fail "Unknown --runtime '$RUNTIME' (expected opencode, claude-code, copilot or codex)." ;;
     esac
     case "$BACKEND" in
     "" | orca | openchamber | headless) ;;

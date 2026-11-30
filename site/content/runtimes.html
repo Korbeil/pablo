@@ -1,6 +1,6 @@
 <h1>Runtimes &amp; ADEs</h1>
 
-<p>Two global choices decide how PABLO's agents run: the <b>agent runtime</b>, the program that runs them (OpenCode, Claude Code or GitHub Copilot CLI), and the <b>agent environment (ADE)</b>, where they run and where you read them (Orca, OpenChamber, or headless in the background). This page covers both: how to choose, how each one is set up, and its limits.</p>
+<p>Two global choices decide how PABLO's agents run: the <b>agent runtime</b>, the program that runs them (OpenCode, Claude Code, GitHub Copilot CLI or Codex CLI), and the <b>agent environment (ADE)</b>, where they run and where you read them (Orca, OpenChamber, or headless in the background). This page covers both: how to choose, how each one is set up, and its limits.</p>
 
 <h2 id="choose-an-agent-runtime">Choose an agent runtime</h2>
 
@@ -12,10 +12,11 @@
     <tr><td><code>opencode</code> (default)</td><td><code>opencode run --agent &lt;agent&gt;</code></td><td><code>provider/model</code>, e.g. <code>opencode-go/glm-5.3-flash</code></td><td>Orca, OpenChamber, headless</td></tr>
     <tr><td><code>claude-code</code></td><td><code>claude -p --agents … --agent &lt;agent&gt;</code></td><td>an alias (<code>sonnet</code>, <code>opus</code>, <code>haiku</code>) or a full id such as <code>claude-sonnet-5-5</code></td><td>Orca, headless</td></tr>
     <tr><td><code>copilot</code> <span class="exp">experimental</span></td><td><code>copilot … -p</code> (<code>copilot --plan … -i</code> in Orca)</td><td>Copilot's dotted ids, such as <code>claude-sonnet-5.5</code> or <code>gpt-5.3-codex</code></td><td>Orca, headless</td></tr>
+    <tr><td><code>codex</code> <span class="exp">experimental</span></td><td><code>codex exec</code> (<code>codex</code> in Orca), each agent in a CODEX_HOME of its own</td><td>OpenAI model ids, such as <code>gpt-6.2-sol</code></td><td>Orca, headless</td></tr>
   </tbody>
 </table>
 
-<p>The installer lists the runtimes it finds on your <code>PATH</code> and asks which one to use; with a single one it takes it without asking, and with none it stops. A first install picks OpenCode, Claude Code when it finds Claude Code but no OpenCode, Copilot when it finds Copilot CLI but neither. The runtime changes the command the doctor requires (<code>opencode</code>, <code>claude</code> or <code>copilot</code>), what the installer generates and links, and which model ids <code>default_model</code> accepts (see <a href="page:configuration#choose-the-agent-model">Choose the agent model</a>).</p>
+<p>The installer lists the runtimes it finds on your <code>PATH</code> and asks which one to use; with a single one it takes it without asking, and with none it stops. A first install picks OpenCode, Claude Code when it finds Claude Code but no OpenCode, Copilot when it finds Copilot CLI but neither, Codex when it only finds Codex CLI. The runtime changes the command the doctor requires (<code>opencode</code>, <code>claude</code>, <code>copilot</code> or <code>codex</code>), what the installer generates and links, and which model ids <code>default_model</code> accepts (see <a href="page:configuration#choose-the-agent-model">Choose the agent model</a>).</p>
 
 <p>Whatever the runtime, the agents come from the same templates, translated rather than rewritten, so they run the same prompts and the same guardrails (see <a href="page:agents">Agents</a>).</p>
 
@@ -23,7 +24,7 @@
 
 <p>Run <code>pablo system:install</code> again with <code>--runtime</code>: it records <code>agent_runtime</code>, resets <code>default_model</code> to a model of that runtime (in a terminal it asks which one, see <a href="page:installation#choose-the-default-model">Choose the default model</a>; <code>--model</code> gives it), regenerates the agents and links them. Or change <code>agent_runtime</code> (and <code>default_model</code>) yourself and run it without options. The other runtimes' links stay in place until <code>pablo system:uninstall</code>; they're harmless.</p>
 
-<pre><code class="language-bash">pablo system:install --runtime claude-code   # or opencode, copilot
+<pre><code class="language-bash">pablo system:install --runtime claude-code   # or opencode, copilot, codex
 pablo system:doctor                          # checks the runtime and its generated files
 </code></pre>
 
@@ -167,6 +168,60 @@ pablo system:doctor         # checks copilot and the generated files
 
 <p>Copilot has no <code>!`…`</code> context injection, so the commit command becomes a skill, <code>copilot/skills/pablo-commit-and-pr/SKILL.md</code>, linked into <code>~/.copilot/skills/</code>. Its context section tells the agent to run those commands first, and <code>disable-model-invocation: true</code> keeps the model from running it on its own: only you typing <code>/pablo-commit-and-pr</code> does. The “no code edits” rule is restated in its hard rules, and <code>--force</code> still works as part of your request.</p>
 
+<h2 id="codex">Codex CLI <span class="exp">experimental</span></h2>
+
+<aside class="callout warning"><p><b>Experimental.</b> Built and checked against <code>codex-cli</code> 0.172: the generated configs load with <code>--strict-config</code>, the rules were checked with <code>codex execpolicy check</code>, and a resume in another home finds the thread. A full agent run with a model has not been verified live yet.</p></aside>
+
+<p>Set it in <code>~/.pablo/config.yaml</code> (or export <code>PABLO_AGENT_RUNTIME=codex</code>), with a Codex model, then regenerate and relink:</p>
+
+<pre><code class="language-yaml">agent_runtime: codex
+default_model: gpt-6.2-sol   # or gpt-6.2-astra, gpt-6-luna
+</code></pre>
+
+<pre><code class="language-bash">curl -fsSL https://getpablo.dev/installer | bash -s -- --runtime codex
+                            # renders ~/.pablo/runtime/codex/ and links the agents and skills
+                            # (already installed: pablo system:install --runtime codex)
+pablo system:doctor         # checks codex login status and the generated files
+</code></pre>
+
+<h3 id="codex-setup">Setup</h3>
+
+<ul>
+  <li><b>Prerequisite.</b> The <code>codex</code> command (<code>npm install -g @openai/codex</code>), logged in once with <code>codex login</code>: the doctor runs <code>codex login status</code>. The login must be stored in <code>~/.codex/auth.json</code> (Codex's file credential storage): PABLO's runs share that file, and a login kept in the OS keyring is tied to one Codex directory.</li>
+  <li><b>One Codex home per policy.</b> Codex reads its sandbox, approvals and command rules from <code>CODEX_HOME</code>, with no per-run flag to deny a command. So every PABLO run starts with <code>CODEX_HOME</code> set to a directory of its own under <code>~/.pablo/runtime/codex/homes/</code>: <code>pablo-&lt;agent&gt;</code> for each agent, <code>pablo-yolo</code> for <a href="page:yolo">YOLO</a> follow-ups, <code>pablo-session</code> for your own resumes. Each holds a <code>config.toml</code> and a <code>rules/pablo.rules</code> written by PABLO, a link to your <code>~/.codex/auth.json</code>, and a link to the shared <code>~/.pablo/runtime/codex/sessions/</code>, where every run's rollout goes. Your own <code>~/.codex</code> is never changed, except for the agent links below.</li>
+  <li><b>Not your Codex config.</b> These homes don't read your <code>~/.codex/config.toml</code>: a <code>sandbox_mode</code> there would replace PABLO's permission profile and could make a read-only analyst writable. So your MCP servers, model provider and other settings don't apply to PABLO's runs; the repository's <code>AGENTS.md</code> and your skills in <code>~/.agents/skills</code> still do.</li>
+  <li><b>What is installed for your own sessions.</b> <code>pablo-&lt;agent&gt;.toml</code> custom agents in <code>~/.pablo/runtime/codex/agents/</code>, linked into <code>~/.codex/agents/</code> (under <code>CODEX_HOME</code> when set), so you can ask Codex to spawn them as subagents. Codex runs a subagent under its parent's sandbox: in your sessions, only their instructions keep them read-only. The <code>pablo-commit-and-pr</code> and <code>pablo-task</code> skills are linked into <code>~/.agents/skills/</code>.</li>
+</ul>
+
+<h3 id="codex-limits">How it runs, and its limits</h3>
+
+<ul>
+  <li><b>How they launch.</b> <code>env CODEX_HOME=~/.pablo/runtime/codex/homes/pablo-&lt;agent&gt; codex exec --color never --skip-git-repo-check -m &lt;default_model&gt; '&lt;agent instructions + prompt&gt;'</code>, from the worktree. Codex can only start a custom agent as a subagent, so the agent's instructions go at the top of the first message, as with Copilot.</li>
+  <li><b>Orca or headless.</b> In an Orca terminal the agent opens in the Codex interface (<code>codex</code> instead of <code>codex exec</code>), in the agent's home: its sandbox and command rules hold, and you follow the analysis live. To implement it in the same session, relax the permissions with <code>/permissions</code>; the rules (no <code>git push</code>, PR or tracker writes…) stay. A YOLO task's analyst, and every headless run, is the one-shot <code>codex exec</code>. <b>OpenChamber is not supported</b>: the doctor reports it and the dispatcher refuses to run.</li>
+  <li><b>Sandbox and approvals.</b> Never an approval prompt (<code>approval_policy = "never"</code>: an action that would need one fails). The analysts get a permission profile extending <code>:read-only</code> with network access (they still call <code>gh</code>, <code>glab</code>, <code>acli</code>…). The rebase-conflict resolver and YOLO follow-ups get <code>:danger-full-access</code>: a task worktree's git directory lives in the main repository, outside the workspace, so committing and pushing need the whole disk. As with Claude Code and Copilot, the command rules are then the guardrail.</li>
+  <li><b>Sessions you can resume.</b> Codex chooses its own thread ids, so PABLO records the UUID it assigned (<code>codex:&lt;uuid&gt;</code>) and writes it into the first message (<code>PABLO session: &lt;uuid&gt;</code>). The resume command PABLO shows finds the thread by that line: <code>env CODEX_HOME=…/homes/pablo-session codex resume &lt;thread&gt;</code>, or the session picker (<code>codex resume --all</code>) until the run has written it. A YOLO follow-up resumes the analyst's thread the same way, with <code>codex exec … resume &lt;thread&gt;</code> in the <code>pablo-yolo</code> home.</li>
+  <li><b>Codex model ids.</b> OpenAI ids such as <code>gpt-6.2-sol</code>, <code>gpt-6.2-astra</code> or <code>gpt-6-luna</code>. A <code>provider/model</code> id or a Claude model is refused when the project loads.</li>
+  <li><b>Your plan's limits.</b> Agents use your own Codex login, and share its usage limits with your interactive sessions. Analytics record their tokens from the rollouts, at no cost (see <a href="page:analytics">Analytics</a>).</li>
+  <li><b>Step budget.</b> As under Claude Code: no per-agent limit, so it becomes an instruction at the end of the prompt.</li>
+</ul>
+
+<h3 id="codex-permissions">Permission mapping</h3>
+
+<table>
+  <thead><tr><th>OpenCode rule</th><th>Codex CLI</th></tr></thead>
+  <tbody>
+    <tr><td><code>read</code>, <code>grep</code>, <code>glob</code>, <code>webfetch</code></td><td>always available</td></tr>
+    <tr><td><code>edit *</code> denied</td><td><code>default_permissions</code>: a profile extending <code>:read-only</code>, network enabled</td></tr>
+    <tr><td><code>edit *</code> allowed</td><td><code>default_permissions = ":danger-full-access"</code></td></tr>
+    <tr><td><code>shell *</code> not allowed</td><td><code>[features] shell_tool = false</code></td></tr>
+    <tr><td><code>shell "git push*"</code> denied</td><td><code>prefix_rule(pattern = ["git", "push"], decision = "forbidden")</code>, and the same with <code>"rtk"</code> first</td></tr>
+  </tbody>
+</table>
+
+<p>Codex compares whole words from the start of a command, and splits simple compound commands (<code>a &amp;&amp; b</code>) before checking each part. Leading and trailing <code>*</code> are dropped, so <code>*acli jira workitem edit*</code> forbids <code>acli jira workitem edit …</code>, and <code>git push*</code> forbids <code>git push …</code> (not a command named <code>git push-all</code>). A pattern that only matches part of a word, such as <code>vendor/bin/*</code>, has no Codex equivalent: it stays as a comment in the rules file, and only the read-only sandbox applies. A pattern with a <code>*</code> in the middle fails generation. A forbidden rule holds whatever the sandbox.</p>
+
+<p>Codex has no <code>!`…`</code> context injection, so the commit command becomes a skill, <code>codex/skills/pablo-commit-and-pr/</code>, linked into <code>~/.agents/skills/</code>: its context section tells the agent to run those commands first, and its <code>agents/openai.yaml</code> (<code>allow_implicit_invocation: false</code>) keeps Codex from running it on its own. Only you typing <code>$pablo-commit-and-pr</code> does. The “no code edits” rule is restated in its hard rules.</p>
+
 <h2 id="choose-an-ade">Choose an agent environment (ADE)</h2>
 
 <p>The agent environment (ADE) is where PABLO's agents run, and where you open them to read their analysis or keep chatting. It is the global-only key <code>agent_backend</code> of <code>~/.pablo/config.yaml</code> (or the <code>PABLO_AGENT_BACKEND</code> environment variable); change it with <code>pablo system:install --backend orca|openchamber|headless</code>.</p>
@@ -188,7 +243,7 @@ pablo system:doctor         # checks copilot and the generated files
   <dt id="openchamber">OpenChamber</dt>
   <dd>Set <code>agent_backend: openchamber</code>. PABLO drives it through <a href="https://openchamber.dev/">OpenChamber</a>'s CLI, the npm package <code>@openchamber/web</code> (<code>npm i -g @openchamber/web</code>, Node.js 24.14+), which sends the sessions to the running desktop app when there is one. The desktop app installs an <code>openchamber</code> command too, which ignores the CLI's commands: put the CLI first on your <code>PATH</code>. OpenChamber works from directories, so there is nothing to register. OpenCode only.</dd>
   <dt id="headless">Headless</dt>
-  <dd>No ADE: <code>agent_backend: headless</code> runs every agent as <code>opencode run</code> (or <code>claude -p</code>, <code>copilot -p</code>) in the background from the worktree, tracked with pid files in <code>~/.pablo/agents/</code>. You read their output with <code>opencode -s &lt;session&gt;</code> (or <code>claude --resume &lt;session&gt;</code>, <code>copilot --resume=&lt;session&gt;</code> in the worktree). Under OpenCode, <code>opencode pair</code> prints a link to OpenCode's local web interface (see <a href="page:how-it-works#headless-opencode-web-ui">Follow headless OpenCode runs in the browser</a>); under Claude Code, a headless run is a <a href="#claude-code-remote-control">Remote Control session</a>.</dd>
+  <dd>No ADE: <code>agent_backend: headless</code> runs every agent as <code>opencode run</code> (or <code>claude -p</code>, <code>copilot -p</code>, <code>codex exec</code>) in the background from the worktree, tracked with pid files in <code>~/.pablo/agents/</code>. You read their output with <code>opencode -s &lt;session&gt;</code> (or <code>claude --resume &lt;session&gt;</code>, <code>copilot --resume=&lt;session&gt;</code> in the worktree). Under OpenCode, <code>opencode pair</code> prints a link to OpenCode's local web interface (see <a href="page:how-it-works#headless-opencode-web-ui">Follow headless OpenCode runs in the browser</a>); under Claude Code, a headless run is a <a href="#claude-code-remote-control">Remote Control session</a>.</dd>
 </dl>
 
 <h3 id="fallback-rules">Fallback to headless</h3>

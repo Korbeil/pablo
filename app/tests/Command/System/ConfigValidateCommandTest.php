@@ -95,13 +95,13 @@ final class ConfigValidateCommandTest extends TestCase
 
     public function testAnUnknownRuntimeIsAnError(): void
     {
-        $this->writeGlobalConfig(ConfigValidatorTest::DEFAULTS."agent_runtime: codex\n");
+        $this->writeGlobalConfig(ConfigValidatorTest::DEFAULTS."agent_runtime: aider\n");
         $this->project();
 
         $tester = $this->validate();
 
         $this->assertSame(1, $tester->getStatusCode());
-        $this->assertStringContainsString("unknown agent_runtime 'codex'", $tester->getDisplay());
+        $this->assertStringContainsString("unknown agent_runtime 'aider'", $tester->getDisplay());
     }
 
     public function testJson(): void

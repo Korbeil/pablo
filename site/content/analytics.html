@@ -67,7 +67,7 @@ pablo task:history my-branch              # one task's timeline
 
 <h2>Privacy</h2>
 
-<p>No prompt text is ever stored: only its length and a short, non-reversible fingerprint (16 hex characters of a SHA-256), used to match a run to the right OpenCode, Claude Code or Copilot session. Everything lives in <code>~/.pablo/analytics/</code>.</p>
+<p>No prompt text is ever stored: only its length and a short, non-reversible fingerprint (16 hex characters of a SHA-256), used to match a run to the right OpenCode, Claude Code, Copilot or Codex session. Everything lives in <code>~/.pablo/analytics/</code>.</p>
 
 <h2>Where tokens and cost come from</h2>
 
@@ -96,6 +96,16 @@ pablo task:history my-branch              # one task's timeline
 </ul>
 
 <aside class="callout note"><p>GitHub doesn't document that event format, so harvesting Copilot usage is best-effort.</p></aside>
+
+<p>With <a href="page:runtimes#codex">Codex CLI</a>:</p>
+
+<ul>
+  <li><b>Tokens</b> come from the run's rollout in <code>~/.pablo/runtime/codex/sessions/YYYY/MM/DD/rollout-*.jsonl</code>, shared by every PABLO Codex home: the latest <code>token_count</code> event's <code>total_token_usage</code>, giving input (minus cached), output (reasoning included), cache read and cache write. It is cumulative over the thread, so a YOLO follow-up resuming the analyst's thread adds to it.</li>
+  <li><b>Matching</b>: among the rollouts recorded in the worktree, the one whose first message's task matches the fingerprint.</li>
+  <li><b>Cost is recorded as 0</b>: a ChatGPT plan bills usage limits, not a price per run.</li>
+</ul>
+
+<aside class="callout note"><p>OpenAI doesn't document the rollout format either, so harvesting Codex usage is best-effort.</p></aside>
 
 <h2>Files</h2>
 

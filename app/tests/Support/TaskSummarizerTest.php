@@ -58,6 +58,25 @@ final class TaskSummarizerTest extends TestCase
         $this->assertSame('/repo', $cwd);
     }
 
+    public function testSummarizesViaCodexLunaUnderCodex(): void
+    {
+        putenv('PABLO_AGENT_RUNTIME=codex');
+        $runner = new FakeProcessRunner();
+        $runner->outputs = ["Fix webhook retry with backoff.\n"];
+        $summarizer = new TaskSummarizer($runner, \Pablo\Tests\Registries::runtimes());
+
+        $this->assertSame('Fix webhook retry with backoff', $summarizer->summarize('/repo', 'do the webhooks'));
+
+        $this->assertCount(1, $runner->calls);
+        [$argv, $check, , $cwd] = $runner->calls[0];
+        $this->assertSame(['codex', 'exec'], \array_slice($argv, 0, 2));
+        $this->assertContains('--ephemeral', $argv);
+        $this->assertContains('gpt-6-luna', $argv);
+        $this->assertStringContainsString('do the webhooks', (string) end($argv));
+        $this->assertFalse($check);
+        $this->assertSame('/repo', $cwd);
+    }
+
     public function testClaudeErrorResultFallsBack(): void
     {
         $this->assertNull(\Pablo\Agents\Runtime\ClaudeCode\ClaudeCodeOneShot::parse('{"type":"result","is_error":true,"result":"Not logged in"}'));

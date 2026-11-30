@@ -253,6 +253,28 @@ YAML;
         $this->assertSame([['copilot', '--version']], $this->runner()->probeCalls);
     }
 
+    public function testCodexRuntimeChecksTheLogin(): void
+    {
+        $this->writeGlobalConfig(str_replace('openrouter/test/model', 'gpt-6.2-sol', self::DEFAULTS)."\nagent_runtime: codex\n");
+        $this->onWhich = static fn (string $bin): string => '/usr/bin/'.$bin;
+        $doctor = $this->doctor();
+        $this->assertSame(['codex', 'gh', 'orca'], $doctor->requiredClis(['a' => $this->makeCfg('a', 'github')]));
+        $this->assertSame('npm install -g @openai/codex', $doctor->installCommand('codex'));
+
+        $this->runner()->onProbe = static fn (array $argv): \Pablo\Support\ProbeResult => new \Pablo\Support\ProbeResult(1, "Not logged in\n");
+        $result = $doctor->checkIds(['codex'])[0];
+        $this->assertFalse($result->ok());
+        $this->assertSame([['codex', 'login', 'status']], $this->runner()->probeCalls);
+    }
+
+    public function testOpenChamberWithCodexIsAConfigError(): void
+    {
+        $this->writeGlobalConfig(self::DEFAULTS."\nagent_runtime: codex\nagent_backend: openchamber\n");
+        $errors = $this->doctor()->configErrors();
+        $this->assertCount(1, $errors);
+        $this->assertStringContainsString('agent_runtime codex cannot run on agent_backend openchamber', $errors[0]);
+    }
+
     public function testOpenChamberWithCopilotIsAConfigError(): void
     {
         $this->writeGlobalConfig(self::DEFAULTS."\nagent_runtime: copilot\nagent_backend: openchamber\n");
@@ -273,9 +295,9 @@ YAML;
 
     public function testUnknownRuntimeIsAConfigError(): void
     {
-        $this->writeGlobalConfig(self::DEFAULTS."\nagent_runtime: codex\n");
+        $this->writeGlobalConfig(self::DEFAULTS."\nagent_runtime: aider\n");
         $doctor = $this->doctor();
-        $this->assertStringContainsString("unknown agent_runtime 'codex'", $doctor->configErrors()[0]);
+        $this->assertStringContainsString("unknown agent_runtime 'aider'", $doctor->configErrors()[0]);
         // The CLI checks still run (on OpenCode) so the rest stays reported.
         $this->assertContains('opencode', $doctor->requiredClis([]));
     }

@@ -86,6 +86,7 @@ trait ShellSandbox
             'PABLO_INSTALLER_TTY' => false,
             'CLAUDE_CONFIG_DIR' => false,
             'COPILOT_HOME' => false,
+            'CODEX_HOME' => false,
             'ZDOTDIR' => false,
         ], $env));
         $process->setTimeout(120);

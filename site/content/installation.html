@@ -10,7 +10,7 @@
 
 <ul>
   <li><b>git</b>: every task is a branch and a worktree.</li>
-  <li><b>A runtime</b>, the agent CLI that runs the agents: <a href="https://opencode.ai">OpenCode</a> set up with your usual model provider (the default), <a href="https://code.claude.com/docs">Claude Code</a> logged in to your Claude account, or <a href="https://docs.github.com/en/copilot/how-tos/copilot-cli">GitHub Copilot CLI</a> <span class="exp">experimental</span> logged in to your GitHub account. See <a href="page:runtimes">Runtimes &amp; ADEs</a>.</li>
+  <li><b>A runtime</b>, the agent CLI that runs the agents: <a href="https://opencode.ai">OpenCode</a> set up with your usual model provider (the default), <a href="https://code.claude.com/docs">Claude Code</a> logged in to your Claude account, or <a href="https://docs.github.com/en/copilot/how-tos/copilot-cli">GitHub Copilot CLI</a> <span class="exp">experimental</span> logged in to your GitHub account, or <a href="https://developers.openai.com/codex/cli">Codex CLI</a> <span class="exp">experimental</span> logged in with <code>codex login</code>. See <a href="page:runtimes">Runtimes &amp; ADEs</a>.</li>
   <li><b>An agent environment (ADE: Orca, OpenChamber or headless)</b>: <a href="https://www.onorca.dev/">Orca</a> or <a href="https://openchamber.dev/">OpenChamber</a> is where agents run and where you chat with them. Optional in theory (without one, agents run headless in the background), but that's where you'll read their work. See <a href="page:runtimes#choose-an-ade">Choose an ADE</a>.</li>
   <li><b>curl</b>, to download PABLO, and <b>sha256sum</b> or <b>shasum</b> (one ships with every Linux and macOS) to verify it. Nothing else: the binary carries its own PHP.</li>
 </ul>
@@ -36,7 +36,7 @@
 
 <h2 id="choose-an-agent-runtime">Choose an agent runtime and an ADE</h2>
 
-<p>The installer asks for two things. The <b>agent runtime</b> runs the agents: OpenCode (the default), Claude Code, or GitHub Copilot CLI <span class="exp">experimental</span>; it lists the ones it finds on your <code>PATH</code>, takes a single one without asking, and stops with none. The <b>agent environment (ADE)</b> is where they run and where you read them: Orca (the default), OpenChamber (OpenCode only) or headless, which is also every ADE's fallback. Change either later with <code>pablo system:install --runtime …</code> or <code>--backend …</code>. Once PABLO is downloaded, a first install also asks which <b>model</b> the agents use by default (see <a href="#choose-the-default-model">below</a>). Setup, limits and fallback rules of each are on <a href="page:runtimes">Runtimes &amp; ADEs</a>.</p>
+<p>The installer asks for two things. The <b>agent runtime</b> runs the agents: OpenCode (the default), Claude Code, GitHub Copilot CLI or Codex CLI <span class="exp">experimental</span>; it lists the ones it finds on your <code>PATH</code>, takes a single one without asking, and stops with none. The <b>agent environment (ADE)</b> is where they run and where you read them: Orca (the default), OpenChamber (OpenCode only) or headless, which is also every ADE's fallback. Change either later with <code>pablo system:install --runtime …</code> or <code>--backend …</code>. Once PABLO is downloaded, a first install also asks which <b>model</b> the agents use by default (see <a href="#choose-the-default-model">below</a>). Setup, limits and fallback rules of each are on <a href="page:runtimes">Runtimes &amp; ADEs</a>.</p>
 
 <h2>Install</h2>
 
@@ -47,7 +47,7 @@
 
 <ol>
   <li>checks that <code>git</code>, <code>curl</code> and <code>sha256sum</code> (or <code>shasum</code>) are there, and which binary your OS and processor need;</li>
-  <li>looks for the <a href="page:runtimes#choose-an-agent-runtime">runtimes</a> you have (OpenCode, Claude Code, GitHub Copilot CLI) and asks which one to use;</li>
+  <li>looks for the <a href="page:runtimes#choose-an-agent-runtime">runtimes</a> you have (OpenCode, Claude Code, GitHub Copilot CLI, Codex CLI) and asks which one to use;</li>
   <li>looks for the <a href="page:runtimes#choose-an-ade">ADEs</a> you have (Orca, OpenChamber) and asks which one to use. It only offers the ones that can run your runtime;</li>
   <li>asks whether to install the <a href="#the-dashboard-service">dashboard service</a>. If another program already uses its port (8321, or the <code>dashboard_port</code> of your config), it suggests the next free port and lets you type another; without a terminal it takes the suggestion. A port already used by PABLO's own dashboard (a re-install) is kept. Then it shows a summary;</li>
   <li>downloads <code>pablo-&lt;os&gt;-&lt;arch&gt;</code> from the latest <a href="https://github.com/Korbeil/pablo/releases">GitHub release</a>, checks it against the release's <code>sha256sums.txt</code> (a mismatch installs nothing), installs it as <code>~/.local/bin/pablo</code>, then runs <a href="#what-pablo-system-install-does"><code>pablo system:install</code></a> with your answers;</li>
@@ -65,7 +65,7 @@
   <thead><tr><th>Option</th><th>Meaning</th></tr></thead>
   <tbody>
     <tr><td><code>--version &lt;release&gt;</code></td><td>a release to install, by name (e.g. <code>20261114</code>), instead of the latest</td></tr>
-    <tr><td><code>--runtime &lt;name&gt;</code></td><td><code>opencode</code>, <code>claude-code</code> or <code>copilot</code></td></tr>
+    <tr><td><code>--runtime &lt;name&gt;</code></td><td><code>opencode</code>, <code>claude-code</code>, <code>copilot</code> or <code>codex</code></td></tr>
     <tr><td><code>--backend &lt;name&gt;</code></td><td><code>orca</code>, <code>openchamber</code> (OpenCode only) or <code>headless</code></td></tr>
     <tr><td><code>--model &lt;id&gt;</code></td><td>the agents' <a href="#choose-the-default-model">default model</a>, in your runtime's format (e.g. <code>opus</code> for Claude Code), instead of asking</td></tr>
     <tr><td><code>--without-web</code></td><td>skip the dashboard service</td></tr>
@@ -84,7 +84,7 @@
 <p>The installer hands over to <code>pablo system:install</code>, which you can also run yourself at any time: it is safe to run again. Without options it keeps the choices already in <code>~/.pablo/config.yaml</code>; on a first install it picks the tools it finds. Its options:</p>
 
 <ul>
-  <li><code>--runtime opencode|claude-code|copilot</code> records the runtime in the config. Changing it also resets <code>default_model</code> to a model of that runtime, or asks for one when it runs in a terminal.</li>
+  <li><code>--runtime opencode|claude-code|copilot|codex</code> records the runtime in the config. Changing it also resets <code>default_model</code> to a model of that runtime, or asks for one when it runs in a terminal.</li>
   <li><code>--model &lt;id&gt;</code> records the agents' default model (<code>default_model</code>), checked against the runtime's format; without it, a first install or a runtime change in a terminal asks (see below).</li>
   <li><code>--backend orca|openchamber|headless</code> records the ADE. The installer leaves it out when it only falls back to headless because it found no ADE.</li>
   <li><code>--without-web</code> skips (and removes) the dashboard service.</li>
@@ -95,10 +95,10 @@
 <p>It:</p>
 
 <ol>
-  <li>creates <code>~/.pablo/</code> and, if you don't have one yet, a default <a href="page:configuration#global-defaults">global config</a> in <code>~/.pablo/config.yaml</code>, set to the tools you have installed (Claude Code when it finds Claude Code but no OpenCode, Copilot when it finds Copilot CLI but neither, OpenChamber when it finds OpenChamber but no Orca); in an existing one, it renames the keys a newer PABLO renamed (<code>default_model_by_type</code> to <code>models</code>), in place, comments kept;</li>
+  <li>creates <code>~/.pablo/</code> and, if you don't have one yet, a default <a href="page:configuration#global-defaults">global config</a> in <code>~/.pablo/config.yaml</code>, set to the tools you have installed (Claude Code when it finds Claude Code but no OpenCode, Copilot when it finds Copilot CLI but neither, Codex when it only finds Codex CLI, OpenChamber when it finds OpenChamber but no Orca); in an existing one, it renames the keys a newer PABLO renamed (<code>default_model_by_type</code> to <code>models</code>), in place, comments kept;</li>
   <li>makes sure <code>~/.local/bin/pablo</code> is this binary and, if that directory isn't on your <code>PATH</code> yet, adds it (see below), then writes the <a href="#shell-completion">shell completion</a> of your shell;</li>
   <li>renders the agents for your <a href="page:runtimes">runtime</a>, and extracts the <code>/pablo-commit-and-pr</code> command and the <code>pablo-task</code> skill, into <code>~/.pablo/runtime/</code>;</li>
-  <li>links them into <code>~/.config/opencode/</code> (OpenCode), <code>~/.claude/</code> (Claude Code) or <code>~/.copilot/</code> (Copilot);</li>
+  <li>links them into <code>~/.config/opencode/</code> (OpenCode), <code>~/.claude/</code> (Claude Code), <code>~/.copilot/</code> (Copilot) or <code>~/.codex/agents/</code> and <code>~/.agents/skills/</code> (Codex, whose per-agent homes also link your <code>~/.codex/auth.json</code>);</li>
   <li>writes and starts the background scheduler, which runs PABLO every minute (<a href="page:how-it-works#job-timing"><code>dispatch.tick_minutes</code></a>), the daily <a href="page:storage#what-grows-and-how-its-pruned">housekeeping job</a> (03:00), and the <a href="page:dashboard">dashboard</a> on <code>http://127.0.0.1:8321</code> (restarting it, so it runs the new binary), with the <a href="#the-services-path">services' <code>PATH</code></a> computed from yours;</li>
   <li>runs <code>pablo system:doctor</code> and prints your next steps.</li>
 </ol>
@@ -117,13 +117,13 @@ Default model (Enter: sonnet)
  &gt;
 </code></pre>
 
-<p>Under OpenCode it offers <code>opencode-go/glm-5.3-flash</code> (the default), <code>opencode-go/glm-5.3</code>, <code>opencode-go/deepseek-v4.1-flash</code> and <code>opencode-go/deepseek-v4-pro</code>, all four from the OpenCode Go subscription; under Copilot <code>claude-sonnet-5.5</code> (the default), <code>claude-opus-5.5</code>, <code>gpt-5.3-codex</code> and <code>claude-haiku-5.5</code>. Pick one your runtime is set up for: under OpenCode, that model's provider must be logged in (<code>opencode auth login</code>). Without a terminal (<code>--no-interaction</code>, or a script), or with <code>--model</code>, nothing is asked: the runtime's default, or <code>--model</code>, is written. A re-install never asks again; the model stays the one in <code>~/.pablo/config.yaml</code>.</p>
+<p>Under OpenCode it offers <code>opencode-go/glm-5.3-flash</code> (the default), <code>opencode-go/glm-5.3</code>, <code>opencode-go/deepseek-v4.1-flash</code> and <code>opencode-go/deepseek-v4-pro</code>, all four from the OpenCode Go subscription; under Copilot <code>claude-sonnet-5.5</code> (the default), <code>claude-opus-5.5</code>, <code>gpt-5.3-codex</code> and <code>claude-haiku-5.5</code>; under Codex <code>gpt-6.2-sol</code> (the default), <code>gpt-6.2-astra</code> and <code>gpt-6-luna</code>. Pick one your runtime is set up for: under OpenCode, that model's provider must be logged in (<code>opencode auth login</code>). Without a terminal (<code>--no-interaction</code>, or a script), or with <code>--model</code>, nothing is asked: the runtime's default, or <code>--model</code>, is written. A re-install never asks again; the model stays the one in <code>~/.pablo/config.yaml</code>.</p>
 
 <p>It is only the starting point: edit <code>default_model</code> at any time, or give each project type, project or agent its own model, as explained in <a href="page:configuration#choose-the-agent-model">Choose the agent model</a>. The install prints that link too.</p>
 
 <p>The output groups the files and links it places (the <code>pablo</code> command, the completion, the agent definitions, the links, the service files) and says what each run changed: <code>+ created</code> and <code>~ updated</code> are listed one by one and highlighted; what was already up to date collapses into one line per group, such as <code>= 5 agents, 1 command, 1 skill unchanged</code>. A last line gives the totals, or <code>Nothing changed</code> when the run only confirmed the install. The services are restarted either way, so they run the binary just installed. Add <code>-v</code> to list every unchanged file too, with the <a href="#the-services-path">services' <code>PATH</code></a> and the other details.</p>
 
-<aside class="callout note"><p>Your own OpenCode, Claude Code and Copilot files are never touched. PABLO only creates <em>new</em> symlinks, all pointing into <code>~/.pablo/runtime/</code>, and refuses to replace any file in <code>~/.config/opencode/</code>, <code>~/.claude/</code> or <code>~/.copilot/</code> that isn't already one of its links. The same goes for the scheduler files: one without PABLO's <code>marker:</code> line is never overwritten.</p></aside>
+<aside class="callout note"><p>Your own OpenCode, Claude Code, Copilot and Codex files are never touched. PABLO only creates <em>new</em> symlinks, all pointing into <code>~/.pablo/runtime/</code>, and refuses to replace any file in <code>~/.config/opencode/</code>, <code>~/.claude/</code>, <code>~/.copilot/</code>, <code>~/.codex/</code> or <code>~/.agents/skills/</code> that isn't already one of its links. The same goes for the scheduler files: one without PABLO's <code>marker:</code> line is never overwritten.</p></aside>
 
 <h3>From a checkout (contributors)</h3>
 
@@ -161,7 +161,7 @@ pablo system:setup    # the same checks as a wizard, one fix at a time
 
 <p><code>system:setup</code> stops at the first problem and prints the exact command to install or log in to the tool. Fix it, run <code>pablo system:setup</code> again, and it moves on to the next check. Tracker tools (<code>acli</code>, <code>linear</code>) are only checked once a project uses them.</p>
 
-<p>The doctor also checks that the installed agents are up to date: <code>~/.config/opencode/agents/</code> under OpenCode; <code>~/.pablo/runtime/claude/agents.json</code>, the <code>~/.claude/agents/pablo-*.md</code> files, the command and the skill under Claude Code; the agent files and skills in <code>~/.copilot/</code> under Copilot. If one is reported stale, run <code>pablo system:generate-agents</code>.</p>
+<p>The doctor also checks that the installed agents are up to date: <code>~/.config/opencode/agents/</code> under OpenCode; <code>~/.pablo/runtime/claude/agents.json</code>, the <code>~/.claude/agents/pablo-*.md</code> files, the command and the skill under Claude Code; the agent files and skills in <code>~/.copilot/</code> under Copilot; under Codex the agent files, the skills and each home's config, rules and links. If one is reported stale, run <code>pablo system:generate-agents</code>.</p>
 
 <h2>The dashboard service</h2>
 
@@ -204,7 +204,7 @@ pablo system:setup    # the same checks as a wizard, one fix at a time
 <ol>
   <li>the directories listed under <code>scheduler.path</code> in <code>~/.pablo/config.yaml</code>, if any (see <a href="page:configuration#global-only-keys">Configuration</a>);</li>
   <li><code>~/.local/bin</code> and <code>~/bin</code>;</li>
-  <li>the directory where it finds, on your <code>PATH</code>, each command PABLO may call: the selected runtime's CLI (<code>opencode</code>, <code>claude</code> or <code>copilot</code>), the selected ADE's CLI (<code>orca-ide</code> on Linux, <code>orca</code> on macOS, or <code>openchamber</code>), <code>git</code>, <code>gh</code>, <code>node</code> (npm and pnpm shims need it), <code>acli</code>, <code>linear</code>, <code>bash</code>, <code>setsid</code>, <code>perl</code> (the macOS fallback for <code>setsid</code>), <code>script</code> and <code>brew</code>;</li>
+  <li>the directory where it finds, on your <code>PATH</code>, each command PABLO may call: the selected runtime's CLI (<code>opencode</code>, <code>claude</code>, <code>copilot</code> or <code>codex</code>), the selected ADE's CLI (<code>orca-ide</code> on Linux, <code>orca</code> on macOS, or <code>openchamber</code>), <code>git</code>, <code>gh</code>, <code>node</code> (npm and pnpm shims need it), <code>acli</code>, <code>linear</code>, <code>bash</code>, <code>setsid</code>, <code>perl</code> (the macOS fallback for <code>setsid</code>), <code>script</code> and <code>brew</code>;</li>
   <li>the system directories (<code>/usr/local/bin</code>, <code>/usr/bin</code>, <code>/bin</code>, …).</li>
 </ol>
 

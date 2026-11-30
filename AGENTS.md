@@ -306,8 +306,12 @@ templates; never `glob()` a bundled dir (it returns nothing on `phar://`) —
 use `Support\Files::list()`/`copy()`. Everything rendered goes under
 `~/.pablo/runtime/` (`PABLO_RUNTIME_DIR`): `opencode/{agents,commands,skills}`
 (commands/skills are extracted: a symlink cannot point into the binary),
-`claude/{agents,commands}` + `agents.json`, `copilot/{agents,skills}`. The
-links in `~/.config/opencode`, `~/.claude`, `~/.copilot` point there.
+`claude/{agents,commands}` + `agents.json`, `copilot/{agents,skills}`,
+`codex/{agents,skills,homes}` (+ `codex/sessions/`, where Codex itself writes
+PABLO's rollouts). The links in `~/.config/opencode`, `~/.claude`,
+`~/.copilot`, `~/.codex/agents`, `~/.agents/skills` point there; the links
+inside `~/.pablo/runtime` (a Codex home's `auth.json`, `sessions`) are PABLO's
+whatever they point to.
 
 **Dashboard server** (`src/Web/PhpServer.php`): PHP's built-in server
 (`php -S`, `PHP_CLI_SERVER_WORKERS=4`), 127.0.0.1 only (not configurable).
@@ -331,8 +335,8 @@ workers before opening it.
 idempotent; renames a renamed `config.yaml` key in place
 (`ConfigSeeder::RENAMED_KEYS`, before the config is first read — a key
 rename gets an entry there, and the old name an error in `ConfigSchema`); never touches a pre-existing non-PABLO file in
-`~/.config/opencode`, `~/.claude`, `~/.copilot` (a link is PABLO's when it
-points into `~/.pablo/runtime` or into a PABLO checkout — the clone install's
+`~/.config/opencode`, `~/.claude`, `~/.copilot`, `~/.codex`, `~/.agents` (a link
+is PABLO's when it lives in or points into `~/.pablo/runtime` or into a PABLO checkout — the clone install's
 links, taken over on migration); systemd units / launchd plists are bundled
 and **written** (marker line, never symlinked), pointing at
 `~/.local/bin/pablo`; the shell completion (`ShellCompletion`, `$SHELL`'s
@@ -375,13 +379,21 @@ keeps `-p`) or `copilot -p` (GitHub Copilot CLI:
 `pablo-<agent>.agent.md` files rendered into `~/.pablo/runtime/copilot/` and
 linked into `~/.copilot/agents`, policy repeated as
 `--available-tools`/`--allow-tool`/`--deny-tool` flags, session handles
-recorded as `copilot:<uuid>`).
+recorded as `copilot:<uuid>`) or `codex exec` (Codex CLI: no per-run deny
+flags, so every launch runs `env CODEX_HOME=~/.pablo/runtime/codex/homes/<policy>`
+— one home per agent, plus `pablo-yolo` and `pablo-session` — whose
+PABLO-written `config.toml` (permission profile, approvals `never`) and
+`rules/pablo.rules` (`forbidden` prefix rules, raw and `rtk`) carry the policy;
+every home links the user's `auth.json` and the shared `sessions/`, never
+their `config.toml`; Codex picks thread ids itself, so the PABLO UUID goes
+into the first message as `PABLO session: <uuid>` and `CodexSessions::threadOf()`
+finds the thread back; handles recorded as `codex:<uuid>`).
 
 ⚠️ **Runtime-specific code is confined to `src/Agents/Runtime/<Runtime>/`**
-(`OpenCode/`, `ClaudeCode/`, `Copilot/`). Shared code only goes through
+(`OpenCode/`, `ClaudeCode/`, `Copilot/`, `Codex/`). Shared code only goes through
 `AgentRuntimeInterface` and the role interfaces it hands out:
 `sessions()` (`RuntimeSessionsInterface`: handle, resume command
-— every runtime's id is chosen up front by `newSessionId()`; `SessionRef` dispatches a recorded handle across all runtimes),
+— every runtime's id is chosen up front by `newSessionId()` (Codex resolves it to its own thread id); `SessionRef` dispatches a recorded handle across all runtimes),
 `agentFiles()` (`RuntimeAgentFilesInterface`: generate, install links,
 uninstall paths, doctor staleness, legacy cleanup), `usage()` (the
 `UsageHarvesterInterface` reading token/cost back), `oneShot()`

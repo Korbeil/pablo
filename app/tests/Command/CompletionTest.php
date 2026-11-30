@@ -149,11 +149,11 @@ final class CompletionTest extends CommandTestBed
         $install = new InstallCommand($this->globalConfig, new SchedulerFactory($this->runner), $this->runtimes, $this->ades, $this->projectsLoader, new AgentFilesGenerator(new AgentTemplates($this->projectsLoader), $this->projectsLoader));
         $tester = new CommandCompletionTester($install);
 
-        $this->assertSame(['opencode', 'claude-code', 'copilot'], $tester->complete(['--runtime', '']));
+        $this->assertSame(['opencode', 'claude-code', 'copilot', 'codex'], $tester->complete(['--runtime', '']));
         $this->assertSame(['orca', 'openchamber', 'headless'], $tester->complete(['--backend', '']));
 
         $generate = new GenerateAgentsCommand(new AgentFilesGenerator(new AgentTemplates($this->projectsLoader), $this->projectsLoader), $this->runtimes);
-        $this->assertSame(['opencode', 'claude-code', 'copilot'], (new CommandCompletionTester($generate))->complete(['--runtime', '']));
+        $this->assertSame(['opencode', 'claude-code', 'copilot', 'codex'], (new CommandCompletionTester($generate))->complete(['--runtime', '']));
     }
 
     public function testBrokenConfigGivesNoSuggestionsAndNoError(): void
