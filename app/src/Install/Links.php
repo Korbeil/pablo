@@ -10,9 +10,11 @@ use Pablo\Support\WriteStatus;
 
 /**
  * The symlinks `pablo system:install` creates under ~/.config/opencode,
- * ~/.claude and ~/.copilot — all pointing into ~/.pablo/runtime.
+ * ~/.claude, ~/.copilot, ~/.codex and ~/.agents — all pointing into
+ * ~/.pablo/runtime — plus those inside the runtime dir itself (the Codex
+ * homes' links to the user's auth.json and config.toml).
  *
- * A link is PABLO's ("ours") when it points into the runtime dir, or into a
+ * A link is PABLO's ("ours") when it lives in or points into the runtime dir, or into a
  * PABLO repository checkout: what the clone install (bin/install.sh) used to
  * create, so an upgrade to the binary takes those over. Anything else that
  * exists at a destination is the user's and is never touched: install
@@ -81,6 +83,11 @@ final class Links
         }
 
         $runtime = rtrim($this->runtimeDir, '/');
+        // A link inside the runtime dir is PABLO's wherever it points (the
+        // Codex homes link the user's auth.json and config.toml).
+        if (str_starts_with($dest, $runtime.'/')) {
+            return true;
+        }
         $realRuntime = realpath($runtime);
         $realTarget = realpath($target);
         if (str_starts_with($target, $runtime.'/')

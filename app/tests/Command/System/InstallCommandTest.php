@@ -109,6 +109,27 @@ final class InstallCommandTest extends TestCase
         $this->assertFileExists($this->home.'/.copilot/skills/pablo-task/SKILL.md');
     }
 
+    public function testCodexGetsACodexModelItsLinksAndAHomePerPolicy(): void
+    {
+        $tester = $this->install(['--runtime' => 'codex']);
+
+        $this->assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        $this->assertSame('codex', $this->configValue('agent_runtime'));
+        $this->assertSame('gpt-6.2-sol', $this->configValue('default_model'));
+        $runtime = $this->home.'/.pablo/runtime/codex';
+        $this->assertSame($runtime.'/agents/pablo-task-analyst.toml', readlink($this->home.'/.codex/agents/pablo-task-analyst.toml'));
+        $this->assertFileExists($this->home.'/.agents/skills/pablo-commit-and-pr/SKILL.md');
+        $this->assertFileExists($this->home.'/.agents/skills/pablo-task/SKILL.md');
+        // Each policy's CODEX_HOME shares the user's login and one sessions directory.
+        $this->assertSame($this->home.'/.codex/auth.json', readlink($runtime.'/homes/pablo-task-analyst/auth.json'));
+        $this->assertSame($runtime.'/sessions', readlink($runtime.'/homes/pablo-yolo/sessions'));
+        $this->assertFileExists($runtime.'/homes/pablo-yolo/rules/pablo.rules');
+        $this->assertStringContainsString("log in once with 'codex login'", $tester->getDisplay());
+
+        // Idempotent: the links inside the runtime dir are PABLO's to replace.
+        $this->assertSame(0, $this->install(['--runtime' => 'codex'])->getStatusCode());
+    }
+
     public function testSwitchingRuntimeRewritesTheKeysInPlace(): void
     {
         $this->assertSame(0, $this->install(['--runtime' => 'claude-code'])->getStatusCode());

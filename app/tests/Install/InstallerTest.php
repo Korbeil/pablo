@@ -234,6 +234,17 @@ final class InstallerTest extends TestCase
         $this->assertSame('--runtime copilot', $this->installArguments());
     }
 
+    public function testCodexIsDetectedAsARuntime(): void
+    {
+        $this->fakeTool('codex');
+
+        $process = $this->install(['--no-interaction']);
+
+        $this->assertSame(0, $process->getExitCode(), $this->outputOf($process));
+        $this->assertStringContainsString('Codex CLI found', $this->outputOf($process));
+        $this->assertSame('--runtime codex', $this->installArguments());
+    }
+
     public function testExplicitChoicesWinOverDetection(): void
     {
         $this->fakeTool('opencode');

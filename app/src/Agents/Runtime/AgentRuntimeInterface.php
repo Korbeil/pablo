@@ -10,7 +10,7 @@ use Pablo\Support\ProcessRunnerInterface;
 
 /**
  * The agent CLI that actually runs PABLO's agents (OpenCode, Claude Code,
- * GitHub Copilot CLI, …). Orthogonal to the ADE (Ade\AdeInterface), which
+ * GitHub Copilot CLI, Codex CLI, …). Orthogonal to the ADE (Ade\AdeInterface), which
  * only decides where that command runs.
  *
  * Everything that differs between runtimes lives behind this interface and

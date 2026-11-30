@@ -1,6 +1,6 @@
 <h1>Agents</h1>
 
-<p>PABLO ships five agents, run by OpenCode, Claude Code or GitHub Copilot CLI (see <a href="page:runtimes"><code>agent_runtime</code></a>). Four read and analyse, and never touch your code; the fifth resolves rebase conflicts. Each one is launched by a specific state, with the right link and the right worktree, so you read results instead of writing prompts.</p>
+<p>PABLO ships five agents, run by OpenCode, Claude Code, GitHub Copilot CLI or Codex CLI (see <a href="page:runtimes"><code>agent_runtime</code></a>). Four read and analyse, and never touch your code; the fifth resolves rebase conflicts. Each one is launched by a specific state, with the right link and the right worktree, so you read results instead of writing prompts.</p>
 
 <h2>The agents</h2>
 
@@ -17,17 +17,17 @@
 
 <p>In <a href="page:yolo">YOLO mode</a>, the analysts stay exactly as they are; after each plan, PABLO continues the same session with your runtime's own build agent (<code>yolo-implement</code>), then with <code>/pablo-commit-and-pr</code> (<code>yolo-commit</code>).</p>
 
-<p>Open an agent's session in Orca or OpenChamber to read its result and keep the conversation going: ask questions, push back, refine the plan. A headless Claude Code run can be followed live from claude.ai/code and the Claude apps (<a href="page:runtimes#claude-code-remote-control">Remote Control</a>) and reopens with <code>claude --resume &lt;session id&gt;</code> in the worktree, a Copilot one with <code>copilot --resume=&lt;session id&gt;</code>.</p>
+<p>Open an agent's session in Orca or OpenChamber to read its result and keep the conversation going: ask questions, push back, refine the plan. A headless Claude Code run can be followed live from claude.ai/code and the Claude apps (<a href="page:runtimes#claude-code-remote-control">Remote Control</a>) and reopens with <code>claude --resume &lt;session id&gt;</code> in the worktree, a Copilot one with <code>copilot --resume=&lt;session id&gt;</code>, a Codex one with the <code>codex resume</code> command PABLO shows (see <a href="page:runtimes#codex-limits">Codex</a>).</p>
 
 <h2 id="the-rebase-conflict-resolver">The rebase-conflict resolver</h2>
 
 <p>The single deliberate exception to the read-only rule. When an applied <a href="page:sync">sync</a> hits conflicts, git aborts cleanly and PABLO launches this agent headless. It may edit files and run git, because that's its job, but it is denied anything that acts as you in front of other people: no <code>gh pr merge</code>, <code>review</code>, <code>comment</code>, <code>edit</code>, <code>ready</code> or <code>close</code>, no <code>glab mr merge</code>, <code>approve</code>, <code>note</code>, <code>update</code> or <code>close</code>, no issue commands, no Jira commands. If a conflict needs a human, it stops and pushes nothing. It has no step limit, so it never stops halfway through a rebase.</p>
 
-<p>Everything it does lands in your pull request, which you review before merging. The dashboard's “Last sync” card shows the command to open its session: <code>opencode -s &lt;id&gt;</code>, <code>claude --resume &lt;id&gt;</code> under Claude Code, or <code>copilot --resume=&lt;id&gt;</code> under Copilot (its handle is recorded as <code>copilot:&lt;uuid&gt;</code>, so it can't be mistaken for a Claude Code session).</p>
+<p>Everything it does lands in your pull request, which you review before merging. The dashboard's “Last sync” card shows the command to open its session: <code>opencode -s &lt;id&gt;</code>, <code>claude --resume &lt;id&gt;</code> under Claude Code, <code>copilot --resume=&lt;id&gt;</code> under Copilot (its handle is recorded as <code>copilot:&lt;uuid&gt;</code>, so it can't be mistaken for a Claude Code session), or <code>env CODEX_HOME=… codex resume &lt;thread&gt;</code> under Codex (handle <code>codex:&lt;uuid&gt;</code>, the thread found by that id).</p>
 
 <h2>Read-only, enforced</h2>
 
-<p>The analysis agents can't edit files and can only run read-only commands, by <em>permission</em> rules in their OpenCode frontmatter, not just by instructions in their prompt. Even if an issue says “just fix it quickly”, they can't. Under Claude Code the same rules are translated and enforced by Claude Code itself (<a href="page:runtimes#claude-code-permissions">mapping</a>), and under Copilot by Copilot CLI (<a href="page:runtimes#copilot-permissions">mapping</a>).</p>
+<p>The analysis agents can't edit files and can only run read-only commands, by <em>permission</em> rules in their OpenCode frontmatter, not just by instructions in their prompt. Even if an issue says “just fix it quickly”, they can't. Under Claude Code the same rules are translated and enforced by Claude Code itself (<a href="page:runtimes#claude-code-permissions">mapping</a>), under Copilot by Copilot CLI (<a href="page:runtimes#copilot-permissions">mapping</a>), and under Codex by Codex CLI's sandbox and command rules (<a href="page:runtimes#codex-permissions">mapping</a>).</p>
 
 <pre><code class="language-yaml">permissions:
   - { action: edit,  resource: "*",          effect: deny }   # edit, write, patch
@@ -54,7 +54,7 @@
 
 <p>Analysts have a step budget (30 for task-analyst and ci-analyst, 25 for pr-feedback and task-feedback). On the last step OpenCode removes their tools and forces a written answer. Sending them a new message resets the budget.</p>
 
-<p>Claude Code and Copilot CLI have no per-agent step limit, so there the budget becomes an instruction at the end of the agent's prompt: write the deliverable at the latest on the last step. It is followed, not enforced; the watcher's one-hour timeout stays the hard backstop.</p>
+<p>Claude Code, Copilot CLI and Codex CLI have no per-agent step limit, so there the budget becomes an instruction at the end of the agent's prompt: write the deliverable at the latest on the last step. It is followed, not enforced; the watcher's one-hour timeout stays the hard backstop.</p>
 
 <h2 id="which-model">Which model</h2>
 
@@ -62,17 +62,17 @@
 
 <h2>The commit command</h2>
 
-<p><b><code>/pablo-commit-and-pr</code></b> commits, pushes, opens a draft pull request and moves the task to <code>draft</code>. It's the only part of PABLO that runs as an agent command (OpenCode, Claude Code, or a skill under Copilot), because writing a good commit message and pull request description is where an agent beats plain code. It never changes your git identity. How to use it: <a href="page:tasks#ship-your-work">Ship your work</a>.</p>
+<p><b><code>/pablo-commit-and-pr</code></b> commits, pushes, opens a draft pull request and moves the task to <code>draft</code>. It's the only part of PABLO that runs as an agent command (OpenCode, Claude Code, or a skill under Copilot and Codex), because writing a good commit message and pull request description is where an agent beats plain code. It never changes your git identity. How to use it: <a href="page:tasks#ship-your-work">Ship your work</a>.</p>
 
 <aside class="callout note"><p>It's called <code>/pablo-commit-and-pr</code> rather than <code>/commit-and-pr</code> so it can live next to a personal <code>/commit-and-pr</code> command you may already have.</p></aside>
 
 <h2>The skill</h2>
 
-<p>The <b><code>pablo-task</code></b> skill teaches your other agents one thing: how to create a PABLO task (<code>pablo task:start</code> with an issue link, or <code>--project</code> and a prompt). The installer links it into <code>~/.config/opencode/skill/</code>, into <code>~/.claude/skills/</code> under Claude Code, or into <code>~/.copilot/skills/</code> under Copilot.</p>
+<p>The <b><code>pablo-task</code></b> skill teaches your other agents one thing: how to create a PABLO task (<code>pablo task:start</code> with an issue link, or <code>--project</code> and a prompt). The installer links it into <code>~/.config/opencode/skill/</code>, into <code>~/.claude/skills/</code> under Claude Code, into <code>~/.copilot/skills/</code> under Copilot, or into <code>~/.agents/skills/</code> under Codex.</p>
 
-<h2 id="other-runtimes">Under Claude Code and Copilot CLI</h2>
+<h2 id="other-runtimes">Under Claude Code, Copilot CLI and Codex CLI</h2>
 
-<p>With <code>agent_runtime: claude-code</code> or <code>copilot</code>, the same templates are translated rather than rewritten, so every runtime runs the same prompts and the same guardrails: the OpenCode permissions become each runtime's own tool lists and launch flags. Where the agents are installed, how they launch, and the full permission mapping tables are on <a href="page:runtimes#claude-code-permissions">Runtimes &amp; ADEs</a>.</p>
+<p>With <code>agent_runtime: claude-code</code>, <code>copilot</code> or <code>codex</code>, the same templates are translated rather than rewritten, so every runtime runs the same prompts and the same guardrails: the OpenCode permissions become each runtime's own tool lists and launch flags. Where the agents are installed, how they launch, and the full permission mapping tables are on <a href="page:runtimes#claude-code-permissions">Runtimes &amp; ADEs</a>.</p>
 
 <h2 id="customise-the-agents">Customise the agents</h2>
 
@@ -89,4 +89,4 @@ pablo system:generate-agents --agents-dir ~/src/pablo/opencode/agents  # from yo
   <li><code>opencode/agents/shared/housekeeping.body.md</code>: the house rules appended to every agent.</li>
 </ul>
 
-<p>The same sources produce the Claude Code <code>agents.json</code> and command when <code>agent_runtime</code> is <code>claude-code</code>, and the Copilot agent files and skill in <code>~/.pablo/runtime/copilot/</code> when it is <code>copilot</code>. Templates pull these in with <code>{{SHARED_FRONTMATTER:&lt;profile&gt;}}</code> and <code>{{SHARED_BODY:&lt;profile&gt;}}</code>, and the task agents get tracker-specific instructions through <code>{{ISSUE_TRACKER_SECTION}}</code> and <code>{{ISSUE_TRACKER_NAMES}}</code>, filled in for the trackers your projects use. Generation runs on install, and again when <code>pablo project:new</code> or <code>pablo project:remove</code> changes the set of trackers. Never edit the generated <code>.md</code> files: they're overwritten. An update of the binary regenerates from its own sources, so upstream your changes (or regenerate with <code>--agents-dir</code> after each update).</p>
+<p>The same sources produce the Claude Code <code>agents.json</code> and command when <code>agent_runtime</code> is <code>claude-code</code>, and the Copilot agent files and skill in <code>~/.pablo/runtime/copilot/</code> when it is <code>copilot</code>, and the Codex agent files, skill and homes in <code>~/.pablo/runtime/codex/</code> when it is <code>codex</code>. Templates pull these in with <code>{{SHARED_FRONTMATTER:&lt;profile&gt;}}</code> and <code>{{SHARED_BODY:&lt;profile&gt;}}</code>, and the task agents get tracker-specific instructions through <code>{{ISSUE_TRACKER_SECTION}}</code> and <code>{{ISSUE_TRACKER_NAMES}}</code>, filled in for the trackers your projects use. Generation runs on install, and again when <code>pablo project:new</code> or <code>pablo project:remove</code> changes the set of trackers. Never edit the generated <code>.md</code> files: they're overwritten. An update of the binary regenerates from its own sources, so upstream your changes (or regenerate with <code>--agents-dir</code> after each update).</p>

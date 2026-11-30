@@ -111,8 +111,9 @@ final class PabloPaths
     /**
      * ~/.pablo/runtime (or PABLO_RUNTIME_DIR): every file PABLO renders or
      * extracts for the agent runtimes — opencode/{agents,commands,skills},
-     * claude/{agents,commands} + agents.json, copilot/{agents,skills}. The
-     * links PABLO creates in ~/.config/opencode, ~/.claude and ~/.copilot
+     * claude/{agents,commands} + agents.json, copilot/{agents,skills},
+     * codex/{agents,skills,homes,sessions}. The links PABLO creates in
+     * ~/.config/opencode, ~/.claude, ~/.copilot, ~/.codex and ~/.agents
      * point here, never into a checkout or the binary.
      */
     public static function runtimeDir(): string

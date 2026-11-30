@@ -28,7 +28,7 @@ final class RuntimeContractTest extends TestCase
     use SandboxedEnv;
     use UsesGlobalConfig;
 
-    private const ENV = ['HOME', 'PABLO_RUNTIME_DIR', 'PABLO_CLAUDE_DIR', 'CLAUDE_CONFIG_DIR', 'COPILOT_HOME', 'PABLO_AGENT_RUNTIME'];
+    private const ENV = ['HOME', 'PABLO_RUNTIME_DIR', 'PABLO_CLAUDE_DIR', 'CLAUDE_CONFIG_DIR', 'COPILOT_HOME', 'CODEX_HOME', 'PABLO_AGENT_RUNTIME'];
 
     private string $tmp;
 
@@ -36,6 +36,8 @@ final class RuntimeContractTest extends TestCase
     {
         $this->tmp = TempDir::create('runtime-contract');
         mkdir($this->tmp.'/home', 0o777, true);
+        // A Codex login, which its homes share by link.
+        Files::write($this->tmp.'/home/.codex/auth.json', "{}\n");
         foreach (self::ENV as $name) {
             $this->setEnv($name, null);
         }
@@ -87,7 +89,8 @@ final class RuntimeContractTest extends TestCase
 
         $sid = $runtime->newSessionId();
         $command = $runtime->launchCommand('task-analyst', 'go', null, $sid);
-        $this->assertStringStartsWith($runtime->binary().' ', $command);
+        // A runtime may set its environment first (Codex: `env CODEX_HOME=…`).
+        $this->assertMatchesRegularExpression('#^(env (\S+ )+)?'.preg_quote($runtime->binary(), '#').' #', $command);
         $this->assertStringContainsString($sid, $command, 'the run goes under the PABLO-assigned session');
     }
 
@@ -138,14 +141,18 @@ final class RuntimeContractTest extends TestCase
         $links = $files->links($rendered);
         $this->assertNotSame([], $links);
         $linker = new Links(\dirname($rendered));
+        $home = $this->tmp.'/home/';
         foreach ($links as $link => $target) {
-            $this->assertStringStartsWith($files->userConfigDir().'/', $link);
-            $this->assertFileExists($target, "{$link} must point at a generated file");
+            // Into the user's directories, or between PABLO's own files.
+            $this->assertTrue(str_starts_with($link, $home) || str_starts_with($link, \dirname($rendered).'/'), "{$link} links outside HOME and the runtime dir");
+            $this->assertFileExists($target, "{$link} must point at an existing file");
             $linker->link($target, $link);
         }
 
         $installed = $files->installedPaths($agentsDir);
-        $this->assertSame([], array_values(array_diff(array_keys($links), $installed)), 'system:uninstall must know every link system:install creates');
+        // Links inside the runtime dir go with it on uninstall.
+        $outside = array_filter(array_keys($links), static fn (string $link): bool => !str_starts_with($link, \dirname($rendered).'/'));
+        $this->assertSame([], array_values(array_diff($outside, $installed)), 'system:uninstall must know every link system:install creates');
 
         foreach ($files->staleness($agentsDir, $providers) as $status) {
             $this->assertSame(AgentFileState::Ok, $status->state, "{$status->agent}: {$status->detail}");

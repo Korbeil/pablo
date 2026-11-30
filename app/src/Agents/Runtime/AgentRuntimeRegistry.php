@@ -9,6 +9,9 @@ use Pablo\Agents\NamedRegistry;
 use Pablo\Agents\Runtime\ClaudeCode\ClaudeCodeAgents;
 use Pablo\Agents\Runtime\ClaudeCode\ClaudeCodeRuntime;
 use Pablo\Agents\Runtime\ClaudeCode\ClaudeCodeSessions;
+use Pablo\Agents\Runtime\Codex\CodexAgents;
+use Pablo\Agents\Runtime\Codex\CodexRuntime;
+use Pablo\Agents\Runtime\Codex\CodexSessions;
 use Pablo\Agents\Runtime\Copilot\CopilotAgents;
 use Pablo\Agents\Runtime\Copilot\CopilotRuntime;
 use Pablo\Agents\Runtime\Copilot\CopilotSessions;
@@ -36,7 +39,7 @@ final class AgentRuntimeRegistry extends NamedRegistry
     public const string CONFIG_KEY = 'agent_runtime';
 
     /** In detection order: system:install falls back along it when the default CLI is missing. */
-    public const array NAMES = [OpenCodeRuntime::NAME, ClaudeCodeRuntime::NAME, CopilotRuntime::NAME];
+    public const array NAMES = [OpenCodeRuntime::NAME, ClaudeCodeRuntime::NAME, CopilotRuntime::NAME, CodexRuntime::NAME];
 
     public const string DEFAULT = OpenCodeRuntime::NAME;
 
@@ -74,7 +77,7 @@ final class AgentRuntimeRegistry extends NamedRegistry
      */
     public static function sessionStrategies(): array
     {
-        return [new CopilotSessions(), new ClaudeCodeSessions(), new OpenCodeSessions()];
+        return [new CodexSessions(), new CopilotSessions(), new ClaudeCodeSessions(), new OpenCodeSessions()];
     }
 
     protected function build(string $name): AgentRuntimeInterface
@@ -82,6 +85,7 @@ final class AgentRuntimeRegistry extends NamedRegistry
         return match ($name) {
             ClaudeCodeRuntime::NAME => new ClaudeCodeRuntime(new ClaudeCodeAgents($this->templates), globalConfig: $this->globalConfig),
             CopilotRuntime::NAME => new CopilotRuntime(new CopilotAgents($this->templates)),
+            CodexRuntime::NAME => new CodexRuntime(new CodexAgents($this->templates)),
             default => new OpenCodeRuntime($this->templates),
         };
     }

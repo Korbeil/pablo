@@ -234,9 +234,9 @@ final class AgentRuntimeTest extends TestCase
 
     public function testUnknownRuntimeIsRefused(): void
     {
-        $this->writeGlobalConfig("agent_runtime: codex\n");
+        $this->writeGlobalConfig("agent_runtime: aider\n");
         $this->expectException(PabloError::class);
-        $this->expectExceptionMessage("unknown agent_runtime 'codex'");
+        $this->expectExceptionMessage("unknown agent_runtime 'aider'");
         \Pablo\Tests\Registries::runtimes(new GlobalConfig())->resolveName();
     }
 
