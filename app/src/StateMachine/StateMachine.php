@@ -14,7 +14,6 @@ use Pablo\Domain\Task;
 use Pablo\Domain\Time;
 use Pablo\Hooks\Hooks;
 use Pablo\Provider\Forge\ForgeRegistryInterface;
-use Pablo\Provider\Tracker\ProviderRegistryInterface;
 use Pablo\Support\PabloError;
 use Pablo\Support\RepoSlug;
 
@@ -55,7 +54,6 @@ final class StateMachine
 
     public function __construct(
         private readonly ForgeRegistryInterface $forges,
-        private readonly ProviderRegistryInterface $providers,
         private readonly RepoSlug $repoSlug,
         private readonly Time $time,
         private readonly Hooks $hooks,
@@ -200,23 +198,6 @@ final class StateMachine
         $this->enterState($ctx, State::NeedsTesting);
     }
 
-    private function currentIssueStatus(TaskCtx $ctx): ?string
-    {
-        if (null === $ctx->task->issue || null === $ctx->cfg->testing->failureSignal) {
-            return null;
-        }
-        try {
-            $provider = $this->providers->get($ctx->cfg->tracker->provider);
-            if (!$provider->supportsSignalViaStatus()) {
-                return null;
-            }
-
-            return $provider->issueStatus($ctx->task->issue->key, $ctx->cfg);
-        } catch (\Throwable) {
-            return null;
-        }
-    }
-
     private function enterNeedsTesting(TaskCtx $ctx): void
     {
         // The entry timestamp is the failure-signal baseline; restoring from a
@@ -225,7 +206,6 @@ final class StateMachine
             return;
         }
         $ctx->task->needsTestingEnteredAt = $this->time->utcnow();
-        $ctx->task->lastSeenIssueStatus = $this->currentIssueStatus($ctx);
     }
 
     // -------------------------------------------------------- transitions ---

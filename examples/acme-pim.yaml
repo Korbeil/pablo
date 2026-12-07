@@ -15,7 +15,7 @@ issue_tracker:
   provider: jira
   identity: acme@example.com
   project_key: PIM
-  site: acme.atlassian.net   # Atlassian site host (acli auth / browse URLs)
+  site: acme.atlassian.net   # Atlassian site host (twg --site / browse URLs)
 sync:
   strategy: rebase
   auto_apply: true

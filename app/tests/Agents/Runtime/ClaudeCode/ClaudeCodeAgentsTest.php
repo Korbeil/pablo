@@ -122,7 +122,7 @@ final class ClaudeCodeAgentsTest extends TestCase
             $this->assertContains('Skill', $profile->deniedTools, $agent);
             $this->assertContains('Bash(git commit*)', $profile->deniedPatterns, $agent);
             $this->assertContains('Bash(rtk git push*)', $profile->deniedPatterns, $agent);
-            $this->assertContains('Bash(*acli jira workitem edit*)', $profile->deniedPatterns, $agent);
+            $this->assertContains('Bash(*twg jira workitem update*)', $profile->deniedPatterns, $agent);
         }
 
         $resolver = $this->claude->profile('rebase-conflict-resolver');

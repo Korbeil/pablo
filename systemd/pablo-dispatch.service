@@ -14,11 +14,11 @@ Type=oneshot
 # on your PATH, the `scheduler.path` extras of ~/.pablo/config.yaml, then the
 # system directories. Re-run it after installing or moving one of those CLIs.
 Environment="PATH=@PATH@"
-# acli (the Jira CLI) requires DBUS_SESSION_BUS_ADDRESS: without it the JVM
-# blocks waiting for a session bus and every acli call times out after 30s,
-# so the poller writes '?' tracker statuses. Use the same "disabled" value the
-# interactive shell already exports (this is a headless box — /run/user/<uid>
-# may hold a socket with no daemon behind it, which hangs acli instead).
+# No session bus: a CLI reading its token from the desktop keyring (Secret
+# Service) would otherwise block on an unlock prompt nobody answers in a
+# background run — on a headless box /run/user/<uid> may even hold a socket
+# with no daemon behind it — and time out. With "disabled", keyring libraries
+# fail fast and the CLIs use their file-based credentials instead.
 Environment=DBUS_SESSION_BUS_ADDRESS=disabled:
 ExecStart=%h/.local/bin/pablo system:dispatch
 # Headless-fallback agents (Agents.php's opencode subprocess, detached via

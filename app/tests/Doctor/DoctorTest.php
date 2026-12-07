@@ -161,13 +161,13 @@ YAML;
     public function testAGitlabOnlySetupNeedsGlabNotGh(): void
     {
         $projects = ['a' => $this->makeCfg('a', 'gitlab', forge: 'gitlab'), 'b' => $this->makeCfg('b', 'jira', forge: 'gitlab')];
-        $this->assertSame(['acli', 'glab', 'opencode', 'orca'], $this->doctor()->requiredClis($projects));
+        $this->assertSame(['glab', 'opencode', 'orca', 'twg'], $this->doctor()->requiredClis($projects));
     }
 
     public function testAGiteaProjectNeedsGt(): void
     {
         $projects = ['a' => $this->makeCfg('a', 'jira', forge: 'gitea')];
-        $this->assertSame(['acli', 'gt', 'opencode', 'orca'], $this->doctor()->requiredClis($projects));
+        $this->assertSame(['gt', 'opencode', 'orca', 'twg'], $this->doctor()->requiredClis($projects));
     }
 
     public function testAGiteaTrackedProjectNeedsGt(): void
@@ -183,7 +183,7 @@ YAML;
         $doctor = new Doctor($this->runner(), Registries::runtimes(new GlobalConfig()), Registries::ades(new GlobalConfig()), null, new \Pablo\Support\RepoSlug($git));
 
         $this->assertSame(['glab', 'linear', 'opencode', 'orca'], $doctor->requiredClis(['a' => $this->makeCfg('a', 'linear')]));
-        $this->assertSame(['acli', 'gh', 'glab', 'opencode', 'orca'], $doctor->requiredClis(['a' => $this->makeCfg('a', 'jira'), 'b' => $this->makeCfg('b', 'jira')]));
+        $this->assertSame(['gh', 'glab', 'opencode', 'orca', 'twg'], $doctor->requiredClis(['a' => $this->makeCfg('a', 'jira'), 'b' => $this->makeCfg('b', 'jira')]));
     }
 
     public function testNoProjectYetNeedsGh(): void
@@ -280,24 +280,16 @@ YAML;
         $this->assertContains('opencode', $doctor->requiredClis([]));
     }
 
-    public function testRequiredIncludesAcliForJiraProjects(): void
+    public function testRequiredIncludesTwgForJiraProjects(): void
     {
         $projects = ['a' => $this->makeCfg('a', 'jira'), 'b' => $this->makeCfg('b', 'linear')];
-        $this->assertSame(['acli', 'gh', 'linear', 'opencode', 'orca'], $this->doctor()->requiredClis($projects));
+        $this->assertSame(['gh', 'linear', 'opencode', 'orca', 'twg'], $this->doctor()->requiredClis($projects));
     }
 
-    public function testRequiredAddsAcliConfluenceOnlyWhenSpaceConfigured(): void
+    public function testAConfluenceSpaceNeedsNoSecondLogin(): void
     {
-        $projects = [
-            'a' => $this->makeCfg('a', 'jira', 'PIM'),
-            'b' => $this->makeCfg('b', 'jira'),
-        ];
-        $clis = $this->doctor()->requiredClis($projects);
-        $this->assertContains('acli', $clis);
-        $this->assertContains('acli-confluence', $clis);
-
-        $projects = ['a' => $this->makeCfg('a', 'jira')];
-        $this->assertNotContains('acli-confluence', $this->doctor()->requiredClis($projects));
+        $projects = ['a' => $this->makeCfg('a', 'jira', 'PIM')];
+        $this->assertSame(['gh', 'opencode', 'orca', 'twg'], $this->doctor()->requiredClis($projects));
     }
 
     public function testMissingCliReportedNotInstalled(): void
@@ -335,54 +327,38 @@ YAML;
         }
     }
 
-    /**
-     * @param list<string> $argv
-     */
-    private static function probeDispatch(array $argv): \Pablo\Support\ProbeResult
-    {
-        if ($argv === ['acli', 'confluence', 'auth', 'status']) {
-            return new \Pablo\Support\ProbeResult(1, 'not authenticated: run acli confluence auth login');
-        }
-        if ($argv === ['acli', 'jira', 'auth', 'status']) {
-            return new \Pablo\Support\ProbeResult(0, "✓ Authenticated\n  Email: acme@example.com");
-        }
-
-        return new \Pablo\Support\ProbeResult(0, 'ok');
-    }
-
-    public function testJiraProbeFailureSurfacesAcliHint(): void
+    public function testJiraProbeFailureSurfacesTwgHint(): void
     {
         $this->onWhich = static fn (string $name): string => '/usr/bin/'.$name;
-        $this->runner()->onProbe = static fn (array $argv): \Pablo\Support\ProbeResult => new \Pablo\Support\ProbeResult(1, 'Error: not authenticated');
+        $this->runner()->onProbe = static fn (array $argv): \Pablo\Support\ProbeResult => ['twg', 'whoami'] === $argv
+            ? new \Pablo\Support\ProbeResult(1, "Error: No profile named default\n  Code:        AUTH_PROFILE_MISSING")
+            : new \Pablo\Support\ProbeResult(0, 'ok');
         $results = $this->doctor()->checkAll(['a' => $this->makeCfg('a', 'jira')]);
-        $check = $this->findCli($results, 'acli');
+        $check = $this->findCli($results, 'twg');
         $this->assertTrue($check->installed);
         $this->assertFalse($check->authenticated);
         $this->assertFalse($check->ok());
-        $this->assertStringContainsString('acli auth login', $check->hint);
-        $this->assertStringContainsString('not authenticated', $check->detail);
+        $this->assertStringContainsString('twg login', $check->hint);
+        $this->assertStringContainsString('No profile named default', $check->detail);
     }
 
     public function testJiraProbeOk(): void
     {
         $this->onWhich = static fn (string $name): string => '/usr/bin/'.$name;
-        $this->runner()->onProbe = self::probeDispatch(...);
+        $this->runner()->onProbe = static fn (array $argv): \Pablo\Support\ProbeResult => new \Pablo\Support\ProbeResult(0, "  Ana Doe\n  Status:        active");
         $results = $this->doctor()->checkAll(['a' => $this->makeCfg('a', 'jira')]);
-        $check = $this->findCli($results, 'acli');
+        $check = $this->findCli($results, 'twg');
         $this->assertTrue($check->ok());
-        $this->assertStringContainsString('Authenticated', $check->detail);
+        $this->assertStringContainsString('Ana Doe', $check->detail);
     }
 
-    public function testConfluenceProbeReportedSeparately(): void
+    public function testMissingTwgPointsAtItsInstaller(): void
     {
-        $this->onWhich = static fn (string $name): string => '/usr/bin/'.$name;
-        $this->runner()->onProbe = self::probeDispatch(...);
-        $results = $this->doctor()->checkAll(['a' => $this->makeCfg('a', 'jira', 'PIM')]);
-        $acliJira = $this->findCli($results, 'acli');
-        $acliConf = $this->findCli($results, 'acli-confluence');
-        $this->assertTrue($acliJira->ok());
-        $this->assertFalse($acliConf->ok());
-        $this->assertStringContainsString('confluence auth login', $acliConf->hint);
+        $this->onWhich = static fn (string $name): ?string => 'twg' === $name ? null : '/usr/bin/'.$name;
+        $this->runner()->onProbe = static fn (array $argv): \Pablo\Support\ProbeResult => new \Pablo\Support\ProbeResult(0, 'ok');
+        $check = $this->findCli($this->doctor()->checkAll(['a' => $this->makeCfg('a', 'jira')]), 'twg');
+        $this->assertFalse($check->installed);
+        $this->assertSame('curl -fsSL https://teamwork-graph.atlassian.com/cli/install | bash', $this->doctor()->installCommand('twg'));
     }
 
     public function testRender(): void

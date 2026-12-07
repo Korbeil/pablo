@@ -66,33 +66,27 @@
 
 <p>CI is read from the head commit's statuses, which Gitea Actions and external CI both report, one per context (Gitea keeps each context's latest): <code>failure</code> and <code>error</code> are red, <code>pending</code> keeps CI pending, <code>warning</code> and <code>skipped</code> say nothing. No status at all is green, as a GitHub pull request without checks. Gitea has no GraphQL, so the background poll reads a repository's pull requests concurrently, then their statuses, then the reviews of those waiting on one. A host name containing “gitea” is recognised; any other (Forgejo and Codeberg included, untested) is declared with <code>repo.forge: gitea</code>. How reviews count on Gitea: <a href="page:states#reviews">Reviews</a>.</p>
 
-<h2>Jira: <code>acli</code></h2>
+<h2 id="jira">Jira and Confluence: <code>twg</code></h2>
 
-<p>Atlassian's own CLI. Log in once with <code>acli auth login</code> (a browser login) for Jira; Confluence has a login of its own (below). Run it again if Atlassian ever revokes access.</p>
+<p><a href="https://developer.atlassian.com/cloud/twg-cli/">TWG CLI</a>, Atlassian's Teamwork Graph CLI: a single binary, installed with <code>curl -fsSL https://teamwork-graph.atlassian.com/cli/install | bash</code>, which also logs you in (an OAuth login in the browser; <code>twg login</code> again if Atlassian ever revokes access). One login covers Jira and Confluence, and twg keeps it fresh on its own with a small background job (<code>twg-upkeep</code>). Its credentials live in a file, so it never waits on a locked desktop keyring in a background run.</p>
 
 <table>
   <thead><tr><th>Used for</th><th>Command</th></tr></thead>
   <tbody>
-    <tr><td>An issue</td><td><code>acli jira workitem view &lt;KEY&gt; --json --fields 'summary,status'</code></td></tr>
-    <tr><td>Comments (QA feedback)</td><td><code>acli jira workitem comment list --key &lt;KEY&gt; --json</code></td></tr>
-    <tr><td>Login check</td><td><code>acli jira auth status</code></td></tr>
+    <tr><td>An issue, its status</td><td><code>twg jira workitem get &lt;KEY&gt; --fields summary,status -o json</code></td></tr>
+    <tr><td>QA signal</td><td><code>twg jira workitem changelog query --issue-id &lt;KEY&gt; -o json</code>: the issue's status changes, page by page</td></tr>
+    <tr><td>Context for agents</td><td><code>twg jira workitem get &lt;KEY&gt; --fields … --comments</code>: description and comments</td></tr>
+    <tr><td>Login check</td><td><code>twg whoami</code></td></tr>
   </tbody>
 </table>
 
-<aside class="callout note"><p><b>How the QA signal works on Jira.</b> <code>acli</code> doesn't expose an issue's history, so PABLO remembers the status it saw at each poll. The issue <em>entering</em> your <code>testing.failure_signal</code> status between two polls counts as one event. The precision is therefore your polling interval, and the baseline is set when the task enters <code>needs-testing</code>, so an old status never fires.</p></aside>
+<p>Every call asks for plain JSON (<code>-o json --output-summary none</code>), passes the project's <code>issue_tracker.site</code> as <code>--site</code> when set (else twg uses its login's default site), has a 30-second timeout, and shows twg's own error message when it fails.</p>
 
-<p>Every call has a 30-second timeout and shows <code>acli</code>'s own error text when it fails.</p>
+<aside class="callout note"><p><b>How the QA signal works on Jira.</b> PABLO reads the issue's changelog: each time the issue <em>entered</em> your <code>testing.failure_signal</code> status after the task entered <code>needs-testing</code> is one event. A status that came and went between two polls still counts.</p></aside>
 
-<h2>Confluence: <code>acli confluence</code></h2>
+<p>Agents use the same login to read the issue (<code>twg jira workitem get</code>, <code>comment query</code>, <code>changelog query</code>, <code>query --jql</code>) and the Confluence pages it links to: <code>twg confluence content get &lt;url-or-id&gt; --detail full --format md --body-only</code>, the page as Markdown. Both page URL shapes are understood (<code>…/wiki/spaces/&lt;KEY&gt;/pages/&lt;id&gt;</code> and <code>…/wiki?pageId=&lt;id&gt;</code>), as well as a bare page id. A project's optional <code>confluence.space</code> tells agents where to look.</p>
 
-<p>Same tool, but its own login: <code>acli confluence auth login</code>. Agents use it to read documentation pages an issue links to.</p>
-
-<ul>
-  <li>A page: <code>acli confluence page view --id &lt;id&gt; --json --body-format storage</code>. The body is Confluence's XHTML, passed as is: agents read it fine.</li>
-  <li>Spaces: <code>acli confluence space list --json</code>. A project's optional <code>confluence.space</code> tells agents where to look.</li>
-  <li>Both page URL shapes are understood (<code>…/wiki/spaces/&lt;KEY&gt;/pages/&lt;id&gt;</code> and <code>…/wiki?pageId=&lt;id&gt;</code>), as well as a bare page id.</li>
-  <li>Login check: <code>acli confluence auth status</code>, separate from Jira's so the doctor can tell you which one isn't ready.</li>
-</ul>
+<aside class="callout warning"><p><b>Read-only, and free.</b> twg can also write (create, transition, comment…) and has commands that bill Rovo credits (<code>twg context</code>, <code>twg rovo</code>, <code>twg jira workitem similar</code>…). PABLO's agents are denied all of them: every twg write in Jira and Confluence, every other product, and every paid command, from a list generated out of twg's own help (<a href="repo:opencode/agents/shared/twg-deny.txt"><code>twg-deny.txt</code></a>, <code>castor twg:deny-list</code>). twg's own agent skills are never loaded by PABLO's agents. See <a href="page:safety">Safety</a>.</p></aside>
 
 <h2 id="linear">Linear: <code>linear</code> <span class="exp">experimental</span></h2>
 
@@ -115,8 +109,7 @@
     <tr><td><code>copilot</code></td><td><code>agent_runtime</code> is <code>copilot</code>; checked with <code>copilot --version</code> (Copilot has no non-interactive login check)</td><td>hard</td></tr>
     <tr><td><code>orca</code></td><td><code>agent_backend</code> is <code>orca</code> (the default)</td><td>soft: a warning</td></tr>
     <tr><td><code>openchamber</code></td><td><code>agent_backend</code> is <code>openchamber</code></td><td>soft</td></tr>
-    <tr><td><code>acli</code> (Jira)</td><td>a project uses Jira</td><td>soft</td></tr>
-    <tr><td><code>acli</code> (Confluence)</td><td>a project sets <code>confluence.space</code></td><td>soft</td></tr>
+    <tr><td><code>twg</code></td><td>a project uses Jira (Confluence shares its login); checked with <code>twg whoami</code></td><td>soft</td></tr>
     <tr><td><code>linear</code></td><td>a project uses Linear</td><td>soft</td></tr>
   </tbody>
 </table>

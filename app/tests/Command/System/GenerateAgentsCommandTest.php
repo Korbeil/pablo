@@ -261,10 +261,13 @@ YAML);
         $this->assertStringContainsString('action: webfetch', $analyst);
         $this->assertStringContainsString('resource: "git commit*"', $analyst);
         $this->assertStringNotContainsString('"gh run rerun*"', $analyst);
+        $this->assertStringNotContainsString('{{TWG_DENY}}', $analyst);
+        $this->assertStringContainsString("  - action: shell\n    resource: \"*twg jira workitem update*\"\n    effect: deny\n", $analyst);
 
         $resolver = file_get_contents($this->generatedDir.'/rebase-conflict-resolver.md');
         \assert(false !== $resolver);
         $this->assertStringContainsString('resource: "gh pr comment*"', $resolver);
+        $this->assertStringContainsString('resource: "*twg confluence content update*"', $resolver);
         $this->assertStringContainsString(<<<'EOF'
   - action: edit
     resource: "*"
@@ -471,7 +474,7 @@ YAML);
         if (!is_dir($dest)) {
             mkdir($dest, 0o777, true);
         }
-        foreach (glob($repoShared.'/*.md') ?: [] as $file) {
+        foreach ([...glob($repoShared.'/*.md') ?: [], ...glob($repoShared.'/*.txt') ?: []] as $file) {
             copy($file, $dest.'/'.basename($file));
         }
     }

@@ -18,7 +18,6 @@ use Pablo\Support\RepoSlug;
 use Pablo\Tests\FakeForge;
 use Pablo\Tests\FakeGit;
 use Pablo\Tests\Registries;
-use Pablo\Tests\StubProviders;
 use PHPUnit\Framework\TestCase;
 
 /** A GitLab project's agents are told about a merge request, as GitLab names it. */
@@ -28,7 +27,7 @@ final class PromptForTest extends TestCase
     {
         $git = new FakeGit();
         $git->originUrl = $origin;
-        $sm = new StateMachine(new FakeForge(), new StubProviders(), new RepoSlug($git), new Time(), Registries::hooks());
+        $sm = new StateMachine(new FakeForge(), new RepoSlug($git), new Time(), Registries::hooks());
         $task = new Task('p', 'wk-45', '/tmp/wk-45', State::CiRed);
         $task->prNumber = 12;
         $cfg = new ProjectConfig(

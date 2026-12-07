@@ -162,7 +162,7 @@ final class ClaudeCodeAgents
     /**
      * A shell pattern as Claude Code `Bash(...)` rules: raw and RTK-rewritten.
      * Claude Code globs `*` anywhere in the command, matching OpenCode's own
-     * wildcard (`*acli jira workitem edit*` included).
+     * wildcard (`*twg jira workitem update*` included).
      *
      * @return list<string>
      */

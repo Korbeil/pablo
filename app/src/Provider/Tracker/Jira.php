@@ -7,25 +7,31 @@ namespace Pablo\Provider\Tracker;
 use Pablo\Config\ProjectConfig;
 use Pablo\Domain\Issue;
 use Pablo\Domain\Task;
-use Pablo\Support\Json;
+use Pablo\Domain\Time;
 use Pablo\Support\ProcessRunnerInterface;
 
 /**
- * Jira provider, backed by the acli CLI (Atlassian CLI).
+ * Jira provider, backed by twg (Atlassian's Teamwork Graph CLI; OAuth owned
+ * and refreshed by twg itself, see Twg).
  *
- * Jira access goes through `acli jira workitem …` (OAuth owned and cached by
- * acli itself). acli does not expose a work-item changelog, so
- * failure-signal detection relies on the poller's observed-status-transition
- * fallback (supportsSignalViaStatus = true); failureSignalEvents is [].
+ * Failure signals come from the work item's changelog: every time the issue
+ * entered the project's `testing.failure_signal` status is one event, the
+ * same way Linear reads its issue history.
  */
 final class Jira implements Provider
 {
-    private const JIRA_CALL_TIMEOUT_S = 30;
-
     private const FIELDS = 'summary,status';
 
-    public function __construct(private readonly ProcessRunnerInterface $runner)
-    {
+    /** Changelog entries per page (Jira's own maximum is 100). */
+    private const CHANGELOG_PAGE = 100;
+
+    /** Pages read at most: 2,000 entries is far beyond any real work item. */
+    private const CHANGELOG_MAX_PAGES = 20;
+
+    public function __construct(
+        private readonly ProcessRunnerInterface $runner,
+        private readonly Time $time,
+    ) {
     }
 
     public function name(): string
@@ -33,27 +39,22 @@ final class Jira implements Provider
         return 'jira';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return true;
-    }
-
     /**
-     * @param array<string, mixed> $data
+     * @param array<mixed> $data one work item of a `twg jira workitem get` reply
      */
-    private function issueFromFields(array $data, ProjectConfig $cfg): Issue
+    private function issueFromRecord(array $data, ProjectConfig $cfg): Issue
     {
-        $key = (string) $data['key'];
-        $fields = $data['fields'] ?? [];
+        $key = self::str($data['key'] ?? null);
         $site = $cfg->tracker->site ?? 'jira';
+        $status = \is_array($data['status'] ?? null) ? ($data['status']['name'] ?? null) : null;
 
         return new Issue(
             provider: $this->name(),
             key: $key,
             url: "https://{$site}/browse/{$key}",
-            title: (string) ($fields['summary'] ?? ''),
+            title: self::str($data['summary'] ?? null),
             projectKey: $cfg->tracker->projectKey,
-            status: $fields['status']['name'] ?? null,
+            status: \is_string($status) ? $status : null,
         );
     }
 
@@ -72,20 +73,20 @@ final class Jira implements Provider
 
     public function getIssue(string $ref, ProjectConfig $cfg): Issue
     {
-        $out = $this->runner->run(
-            ['acli', 'jira', 'workitem', 'view', $ref, '--json', '--fields', self::FIELDS],
-            timeout: self::JIRA_CALL_TIMEOUT_S,
-        );
-        $data = Json::decodeArray($out, "acli jira workitem view {$ref} output");
+        $what = "twg jira workitem get {$ref}";
+        $out = $this->runner->run(self::getCommand($ref, self::FIELDS, $cfg), check: false, timeout: Twg::TIMEOUT_S);
 
-        return $this->issueFromFields($data, $cfg);
+        return $this->issueFromRecord(Twg::first(Twg::decode($out, $what), $what), $cfg);
     }
 
     public function issueStatus(string $key, ProjectConfig $cfg): string
     {
-        $data = Json::tryDecodeArray($this->runner->run(self::statusCommand($key), timeout: self::JIRA_CALL_TIMEOUT_S));
-
-        return \is_array($data) ? self::statusOf($data) : '?';
+        $out = $this->runner->run(self::getCommand($key, 'status', $cfg), check: false, timeout: Twg::TIMEOUT_S);
+        try {
+            return self::statusOf(Twg::decode($out, "twg jira workitem get {$key}"));
+        } catch (\Throwable) {
+            return '?';
+        }
     }
 
     public function batchIssueStatus(array $issues): array
@@ -93,28 +94,78 @@ final class Jira implements Provider
         return IssueStatuses::fetch(
             $this->runner,
             $issues,
-            static fn (string $key): array => self::statusCommand($key),
+            static fn (string $key, ProjectConfig $cfg): array => self::getCommand($key, 'status', $cfg),
             self::statusOf(...),
-            self::JIRA_CALL_TIMEOUT_S,
+            Twg::TIMEOUT_S,
         );
-    }
-
-    /** @return list<string> */
-    private static function statusCommand(string $key): array
-    {
-        return ['acli', 'jira', 'workitem', 'view', $key, '--json', '--fields', 'status'];
-    }
-
-    /** @param array<string, mixed> $data */
-    private static function statusOf(array $data): string
-    {
-        $fields = $data['fields'] ?? [];
-
-        return (string) ($fields['status']['name'] ?? '?');
     }
 
     public function failureSignalEvents(Task $task, ProjectConfig $cfg): array
     {
-        return [];
+        $signal = $cfg->testing->failureSignal;
+        if (null === $task->issue || null === $signal) {
+            return [];
+        }
+        $key = $task->issue->key;
+        $what = "twg jira workitem changelog query {$key}";
+        $stamps = [];
+        $after = null;
+        for ($page = 0; $page < self::CHANGELOG_MAX_PAGES; ++$page) {
+            $command = ['jira', 'workitem', 'changelog', 'query', '--issue-id', $key, '--first', (string) self::CHANGELOG_PAGE];
+            if (null !== $after) {
+                array_push($command, '--after', $after);
+            }
+            $out = $this->runner->run(Twg::argv($command, $cfg->tracker->site), check: false, timeout: Twg::TIMEOUT_S);
+            $envelope = Twg::decode($out, $what);
+            foreach (\is_array($envelope['data'] ?? null) ? $envelope['data'] : [] as $entry) {
+                if (\is_array($entry) && self::entersStatus($entry, $signal) && \is_string($entry['created'] ?? null)) {
+                    $stamps[] = $this->time->parseTs($entry['created']);
+                }
+            }
+            $pageInfo = \is_array($envelope['pageInfo'] ?? null) ? $envelope['pageInfo'] : [];
+            $after = $pageInfo['nextCursor'] ?? null;
+            if (true !== ($pageInfo['hasNextPage'] ?? false) || !\is_string($after) || '' === $after) {
+                break;
+            }
+        }
+        sort($stamps);
+
+        return $stamps;
+    }
+
+    /**
+     * Whether one changelog entry moved the issue into $status.
+     *
+     * @param array<mixed> $entry
+     */
+    private static function entersStatus(array $entry, string $status): bool
+    {
+        foreach (\is_array($entry['items'] ?? null) ? $entry['items'] : [] as $item) {
+            if (\is_array($item) && 'status' === ($item['field'] ?? null) && $status === ($item['toString'] ?? null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<string> */
+    private static function getCommand(string $key, string $fields, ProjectConfig $cfg): array
+    {
+        return Twg::argv(['jira', 'workitem', 'get', $key, '--fields', $fields], $cfg->tracker->site);
+    }
+
+    /** @param array<mixed> $envelope */
+    private static function statusOf(array $envelope): string
+    {
+        $record = Twg::first($envelope, 'twg jira workitem get');
+        $status = \is_array($record['status'] ?? null) ? ($record['status']['name'] ?? null) : null;
+
+        return \is_string($status) && '' !== $status ? $status : '?';
+    }
+
+    private static function str(mixed $value): string
+    {
+        return \is_scalar($value) ? (string) $value : '';
     }
 }

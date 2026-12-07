@@ -33,8 +33,8 @@ final class JsonTest extends TestCase
     public function testDecodeArrayOnEmptyOutputSaysSo(): void
     {
         $this->expectException(PabloError::class);
-        $this->expectExceptionMessage('cannot parse acli output: Syntax error, got: (empty output)');
-        Json::decodeArray("  \n", 'acli output');
+        $this->expectExceptionMessage('cannot parse twg output: Syntax error, got: (empty output)');
+        Json::decodeArray("  \n", 'twg output');
     }
 
     public function testDecodeArrayTruncatesTheExcerptTo200Chars(): void

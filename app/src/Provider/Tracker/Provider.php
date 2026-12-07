@@ -12,19 +12,12 @@ use Pablo\Domain\Task;
  * Issue-tracker provider, CLI-first.
  *
  * Every provider talks to its service exclusively through that service's own
- * CLI (gh, acli, linear) — no MCP servers, no raw API calls, no stored tokens.
+ * CLI (gh, glab, gt, twg, linear) — no MCP servers, no raw API calls, no stored tokens.
  * When a CLI fails, its own error and instructions are surfaced verbatim.
  */
 interface Provider
 {
     public function name(): string;
-
-    /**
-     * Whether this provider detects failure signals via the observed
-     * tracker-status transition fallback (Jira sets this; acli carries no
-     * changelog). Nominal interface method — see gotcha 5 in the migration.
-     */
-    public function supportsSignalViaStatus(): bool;
 
     public function matchUrl(string $url, ProjectConfig $cfg): ?string;
 
@@ -41,6 +34,11 @@ interface Provider
      */
     public function batchIssueStatus(array $issues): array;
 
-    /** @return array<int, \DateTimeImmutable> */
+    /**
+     * When the issue entered the project's `testing.failure_signal` (a label
+     * or a status, read from the tracker's own history).
+     *
+     * @return array<int, \DateTimeImmutable>
+     */
     public function failureSignalEvents(Task $task, ProjectConfig $cfg): array;
 }

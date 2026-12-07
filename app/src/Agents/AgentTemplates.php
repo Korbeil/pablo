@@ -232,7 +232,48 @@ final class AgentTemplates
             );
         }
 
-        return $content;
+        return $this->renderTwgDeny($content, $agentsDir.'/shared/'.self::TWG_DENY_FILE);
+    }
+
+    /** The generated list of twg commands agents may not run (`castor twg:deny-list`). */
+    public const TWG_DENY_FILE = 'twg-deny.txt';
+
+    /**
+     * Fills a `{{TWG_DENY}}` frontmatter line with one shell deny rule per
+     * command prefix of twg-deny.txt: `*twg <prefix>*`.
+     */
+    private function renderTwgDeny(string $content, string $listPath): string
+    {
+        if (!str_contains($content, '{{TWG_DENY}}')) {
+            return $content;
+        }
+        $rules = [];
+        foreach (self::twgDeniedPrefixes($listPath) as $prefix) {
+            $rules[] = "  - action: shell\n    resource: \"*twg {$prefix}*\"\n    effect: deny";
+        }
+
+        return str_replace("{{TWG_DENY}}\n", implode("\n", $rules)."\n", $content);
+    }
+
+    /**
+     * The command prefixes of twg-deny.txt (comments and blank lines skipped).
+     *
+     * @return list<string>
+     *
+     * @throws AgentTemplateError when the list is missing or empty
+     */
+    public static function twgDeniedPrefixes(string $listPath): array
+    {
+        $list = @file_get_contents($listPath); // checked on the next line
+        $prefixes = false === $list ? [] : array_values(array_filter(
+            array_map(trim(...), explode("\n", $list)),
+            static fn (string $line): bool => '' !== $line && !str_starts_with($line, '#'),
+        ));
+        if ([] === $prefixes) {
+            throw new AgentTemplateError("twg deny list not found or empty: {$listPath}");
+        }
+
+        return $prefixes;
     }
 
     /**

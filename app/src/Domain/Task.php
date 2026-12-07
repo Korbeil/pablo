@@ -23,8 +23,6 @@ final class Task
 
     public ?string $lastHandledSignalAt = null;
 
-    public ?string $lastSeenIssueStatus = null;
-
     public bool $ciIgnored = false;
 
     public ?int $prNumber = null;
@@ -90,7 +88,7 @@ final class Task
     }
 
     /**
-     * @return array{project: string, branch: string, worktree_path: string, state: string, state_entered_at: string, issue: ?array<string, mixed>, summary: ?string, prompt: ?string, state_before_waiting: ?string, task_analyst_ran: bool, startup_script_ran: bool, agent_launches: array<string, array{launched_at: ?string, attempts: int, finished_at: ?string, run_id: ?string, reported: bool, session_id?: string}>, needs_testing_entered_at: ?string, last_handled_signal_at: ?string, last_seen_issue_status: ?string, ci_ignored: bool, pr_number: ?int, merged: bool, yolo?: bool, yolo_rounds?: int, yolo_step?: string, created_at: string, updated_at: string, cached_tracker_status: ?string, cached_pr_state: ?string, cached_agent_count: ?int, cached_agent_activity: ?string, cached_at: ?string}
+     * @return array{project: string, branch: string, worktree_path: string, state: string, state_entered_at: string, issue: ?array<string, mixed>, summary: ?string, prompt: ?string, state_before_waiting: ?string, task_analyst_ran: bool, startup_script_ran: bool, agent_launches: array<string, array{launched_at: ?string, attempts: int, finished_at: ?string, run_id: ?string, reported: bool, session_id?: string}>, needs_testing_entered_at: ?string, last_handled_signal_at: ?string, ci_ignored: bool, pr_number: ?int, merged: bool, yolo?: bool, yolo_rounds?: int, yolo_step?: string, created_at: string, updated_at: string, cached_tracker_status: ?string, cached_pr_state: ?string, cached_agent_count: ?int, cached_agent_activity: ?string, cached_at: ?string}
      */
     public function toJson(): array
     {
@@ -114,7 +112,6 @@ final class Task
             ),
             'needs_testing_entered_at' => $this->needsTestingEnteredAt,
             'last_handled_signal_at' => $this->lastHandledSignalAt,
-            'last_seen_issue_status' => $this->lastSeenIssueStatus,
             'ci_ignored' => $this->ciIgnored,
             'pr_number' => $this->prNumber,
             'merged' => $this->merged,
@@ -170,7 +167,6 @@ final class Task
         $task->stateEnteredAt = (string) ($data['state_entered_at'] ?? $now);
         $task->needsTestingEnteredAt = $data['needs_testing_entered_at'] ?? null;
         $task->lastHandledSignalAt = $data['last_handled_signal_at'] ?? null;
-        $task->lastSeenIssueStatus = $data['last_seen_issue_status'] ?? null;
         $task->ciIgnored = (bool) ($data['ci_ignored'] ?? false);
         $task->prNumber = $data['pr_number'] ?? null;
         $task->merged = (bool) ($data['merged'] ?? false);

@@ -9,8 +9,8 @@ Type=simple
 # Same PATH as pablo-dispatch.service (computed by `pablo system:install`):
 # kept for parity, so any CLI the dashboard reaches resolves the same way.
 Environment="PATH=@PATH@"
-# acli requires DBUS_SESSION_BUS_ADDRESS (see pablo-dispatch.service); set it
-# here too so any acli path keeps working under this unit.
+# No session bus, as in pablo-dispatch.service: a keyring-backed CLI fails
+# fast instead of blocking on an unlock prompt.
 Environment=DBUS_SESSION_BUS_ADDRESS=disabled:
 ExecStart=%h/.local/bin/pablo web
 # The dashboard is long-running: self-heal if the server exits. A plain

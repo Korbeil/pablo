@@ -39,11 +39,6 @@ final class StartIssueProvider implements Provider
         return 'github';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return false;
-    }
-
     public function matchUrl(string $url, ProjectConfig $cfg): ?string
     {
         return null !== $this->issue && $url === $this->issue->url ? $this->issue->key : null;
@@ -161,7 +156,7 @@ YAML);
             $this->providers,
             new Naming(),
             $this->git,
-            new StateMachine(new FakeForge(), $this->providers, new RepoSlug($this->git), new Time(), \Pablo\Tests\Registries::hooks()),
+            new StateMachine(new FakeForge(), new RepoSlug($this->git), new Time(), \Pablo\Tests\Registries::hooks()),
             new TaskSummarizer(new FakeProcessRunner(), \Pablo\Tests\Registries::runtimes()),
             $this->analytics,
             $this->store,

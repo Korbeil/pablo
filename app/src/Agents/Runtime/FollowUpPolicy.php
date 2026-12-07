@@ -87,11 +87,7 @@ final class FollowUpPolicy
         'gt milestone*',
         'gt secret*',
         'gt variable*',
-        '*acli jira workitem*',
-        '*acli confluence*',
-        '*acli auth*',
-        '*acli jira auth*',
-        '*acli confluence auth*',
+        '*twg *',
         '*linear issue*',
     ];
 }

@@ -114,7 +114,7 @@ final class CopilotRuntimeTest extends TestCase
         $this->assertNotContains('write', $resolver->denied);
         $this->assertFalse($resolver->allowAllUrls);
         $this->assertContains('shell(gh pr merge:*)', $resolver->denied);
-        $this->assertContains('shell(acli jira workitem edit)', $resolver->denied, 'leading * dropped');
+        $this->assertContains('shell(twg jira workitem update)', $resolver->denied, 'leading * dropped');
     }
 
     public function testAgentFileHasNoModelAndOnlyVisibleTools(): void

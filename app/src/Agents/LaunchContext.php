@@ -11,6 +11,7 @@ use Pablo\Provider\Forge\Gitea\GiteaApi;
 use Pablo\Provider\Forge\Gitlab\GitlabApi;
 use Pablo\Provider\Forge\RepoRef;
 use Pablo\Provider\Tracker\Gitea;
+use Pablo\Provider\Tracker\Twg;
 use Pablo\Support\Json;
 use Pablo\Support\ProcessRunnerInterface;
 use Pablo\Support\RepoSlug;
@@ -24,7 +25,7 @@ use Pablo\Support\RepoSlug;
  *
  * Strictly best-effort: any fetch failure drops that block (or the whole
  * section) and the agent falls back to fetching by itself, as its prompt
- * describes. Read-only — only `gh`/`glab`/`gt`/`acli`/`linear` view calls.
+ * describes. Read-only — only `gh`/`glab`/`gt`/`twg`/`linear` view calls.
  */
 final class LaunchContext
 {
@@ -113,7 +114,7 @@ final class LaunchContext
             'github' => $this->githubIssue($issue->key, $cfg),
             'gitlab' => $this->gitlabIssue($issue->key, $cfg),
             'gitea' => $this->giteaIssue($issue->key, $cfg),
-            'jira' => $this->jiraIssue($issue->key),
+            'jira' => $this->jiraIssue($issue->key, $cfg),
             'linear' => $this->linearIssue($issue->key),
             default => '',
         };
@@ -171,12 +172,13 @@ final class LaunchContext
         ], self::str($data['body'] ?? null), $comments);
     }
 
-    private function jiraIssue(string $key): string
+    private function jiraIssue(string $key, ProjectConfig $cfg): string
     {
-        $data = $this->json(['acli', 'jira', 'workitem', 'view', $key, '--json', '--fields', 'summary,status,issuetype,priority,labels,description,comment']);
-        $fields = \is_array($data['fields'] ?? null) ? $data['fields'] : [];
+        $what = "twg jira workitem get {$key}";
+        $out = $this->runner->run(Twg::argv(['jira', 'workitem', 'get', $key, '--fields', 'summary,status,issuetype,priority,labels,description', '--comments'], $cfg->tracker->site), false, self::TIMEOUT);
+        $fields = Twg::first(Twg::decode($out, $what), $what);
         $comments = [];
-        foreach (self::listOf($fields['comment']['comments'] ?? null) as $c) {
+        foreach (self::listOf($fields['comments'] ?? null) as $c) {
             $author = $c['author'] ?? null;
             $comments[] = [
                 self::str(\is_array($author) ? ($author['displayName'] ?? null) : $author),

@@ -20,8 +20,8 @@ final class RateLimitSignalTest extends TestCase
         yield 'gh graphql primary' => ['gh failed: GraphQL: API rate limit already exceeded for user ID 123.'];
         yield 'gh secondary' => ['gh failed: HTTP 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.'];
         yield 'abuse detection' => ['gh failed: You have triggered an abuse detection mechanism.'];
-        yield 'HTTP 429' => ['acli failed: HTTP 429'];
-        yield 'too many requests' => ['acli failed: 429 Too Many Requests'];
+        yield 'HTTP 429' => ['twg jira workitem get OMS-1 failed: Rate limit exceeded (HTTP 429)'];
+        yield 'too many requests' => ['glab failed: 429 Too Many Requests'];
         yield 'linear' => ['linear failed: RATELIMITED'];
     }
 

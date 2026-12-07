@@ -36,11 +36,6 @@ final class Gitea implements Provider
         return 'gitea';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return false;
-    }
-
     /**
      * https://<host>[/<sub-path>]/<owner>/<repo>/issues/<n>, on the
      * project's host and repository.

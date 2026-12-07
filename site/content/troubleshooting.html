@@ -114,7 +114,7 @@ pablo sync:log          # what the last sync did, per project
 <ul>
   <li>The project needs a <code>testing.failure_signal</code>, and <code>testing.enabled</code> must not be <code>false</code>.</li>
   <li>Only a <em>new</em> signal counts: a label added (GitHub, GitLab) or a status reached (Jira, Linear) after the task entered <code>needs-testing</code>. A label that was already there doesn't.</li>
-  <li>On Jira, PABLO sees status changes between two polls, so it can take up to <code>state_polling.interval_minutes</code>.</li>
+  <li>A signal is seen at the next poll, so it can take up to <code>state_polling.interval_minutes</code>.</li>
 </ul>
 
 <h3><code>/pablo-commit-and-pr</code> refuses to run</h3>

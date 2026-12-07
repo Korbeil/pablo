@@ -17,39 +17,16 @@ final class ProcessRunner implements ProcessRunnerInterface
     /**
      * Seconds a call gets when its caller passes no $timeout. null keeps a
      * bounded default on purpose rather than meaning "no timeout": these CLIs
-     * (gh, acli, the trackers', the runtimes') can block forever on a prompt
+     * (gh, twg, the trackers', the runtimes') can block forever on a prompt
      * or a stalled connection, and the dispatcher holds a global lock while
      * they run. It is Symfony Process's own default, made explicit so error
      * messages report it. Callers expecting longer runs pass their own.
      */
     public const DEFAULT_TIMEOUT = 60.0;
 
-    /**
-     * Environment to launch an external CLI with.
-     *
-     * acli (Atlassian CLI) reads a secret from the Secret Service keyring on
-     * startup; when the login keyring is locked it blocks on an unanswered
-     * unlock prompt and every invocation times out. Pointing
-     * DBUS_SESSION_BUS_ADDRESS at a non-existent socket makes its go-keyring
-     * fall back to the file-based provider instead. Other CLIs need the
-     * inherited session bus, so only override it for acli.
-     *
-     * @param list<string> $argv
-     *
-     * @return array<string, string>
-     */
-    private static function envFor(array $argv): array
-    {
-        if ('acli' !== ($argv[0] ?? '')) {
-            return [];
-        }
-
-        return ['DBUS_SESSION_BUS_ADDRESS' => 'unix:path='.sys_get_temp_dir().'/pablo-nokeyring'];
-    }
-
     public function run(array $argv, bool $check = true, ?float $timeout = null, ?string $cwd = null): string
     {
-        $process = new Process($argv, cwd: $cwd, env: self::envFor($argv));
+        $process = new Process($argv, cwd: $cwd);
         $timeout ??= self::DEFAULT_TIMEOUT;
         $process->setTimeout($timeout);
         try {
@@ -79,7 +56,7 @@ final class ProcessRunner implements ProcessRunnerInterface
         $timeout ??= self::DEFAULT_TIMEOUT;
         $processes = [];
         foreach ($commandGroups as $i => $argv) {
-            $p = new Process($argv, env: self::envFor($argv));
+            $p = new Process($argv);
             $p->setTimeout($timeout);
             $p->start();
             $processes[$i] = $p;
@@ -121,7 +98,7 @@ final class ProcessRunner implements ProcessRunnerInterface
 
     public function probe(array $argv, ?float $timeout = null, ?string $cwd = null): ProbeResult
     {
-        $process = new Process($argv, cwd: $cwd, env: self::envFor($argv));
+        $process = new Process($argv, cwd: $cwd);
         $timeout ??= self::DEFAULT_TIMEOUT;
         $process->setTimeout($timeout);
         try {
