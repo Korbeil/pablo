@@ -324,7 +324,8 @@ final class LaunchContextTest extends TestCase
 
     public function testJiraIssueRendersAdfDescriptionAndComments(): void
     {
-        $this->runner->onRun = static fn (array $argv): string => (string) json_encode(['fields' => [
+        $this->runner->onRun = static fn (array $argv): string => (string) json_encode(['apiVersion' => 'v2', 'data' => [[
+            'key' => 'OMS-1',
             'summary' => 'Migrate notifications',
             'status' => ['name' => 'EN COURS'],
             'issuetype' => ['name' => 'Task'],
@@ -334,10 +335,10 @@ final class LaunchContextTest extends TestCase
                 ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Hello '], ['type' => 'mention', 'attrs' => ['text' => '@Ana']]]],
                 ['type' => 'bulletList', 'content' => [['type' => 'listItem', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'step one']]]]]]],
             ]],
-            'comment' => ['comments' => [
+            'comments' => [
                 ['author' => ['displayName' => 'QA Bot'], 'created' => '2026-10-01', 'body' => ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Broken on staging']]]]]],
-            ]],
-        ]]);
+            ],
+        ]]]);
 
         $prompt = $this->context->augment(Agent::TaskAnalyst, $this->task(new Issue('jira', 'OMS-1', 'u', 'T')), $this->cfg(), 'Analyze issue OMS-1');
 
@@ -345,7 +346,8 @@ final class LaunchContextTest extends TestCase
         $this->assertStringContainsString('- Status: EN COURS', $prompt);
         $this->assertStringContainsString("Hello @Ana\n- step one", $prompt);
         $this->assertStringContainsString("**QA Bot** (2026-10-01):\nBroken on staging", $prompt);
-        $this->assertSame(['acli', 'jira', 'workitem', 'view', 'OMS-1'], \array_slice($this->runner->calls[0][0], 0, 5));
+        $this->assertSame(['twg', 'jira', 'workitem', 'get', 'OMS-1'], \array_slice($this->runner->calls[0][0], 0, 5));
+        $this->assertContains('--comments', $this->runner->calls[0][0]);
     }
 
     public function testReviewBlockKeepsOnlyOpenFeedback(): void

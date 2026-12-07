@@ -33,11 +33,6 @@ final class Github implements Provider
         return 'github';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return false;
-    }
-
     public function matchUrl(string $url, ProjectConfig $cfg): ?string
     {
         if (1 !== preg_match('#https?://github\.com/([^/]+)/([^/]+)/issues/(\d+)#', $url, $m)) {

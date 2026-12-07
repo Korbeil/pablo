@@ -10,59 +10,80 @@ use Pablo\Config\StatePollingConfig;
 use Pablo\Config\SyncConfig;
 use Pablo\Config\TestingConfig;
 use Pablo\Config\TrackerConfig;
+use Pablo\Domain\Issue;
 use Pablo\Domain\State;
 use Pablo\Domain\Task;
+use Pablo\Domain\Time;
 use Pablo\Provider\Tracker\Jira;
+use Pablo\Support\PabloError;
 use Pablo\Tests\FakeProcessRunner;
 use Pablo\Tests\TempDir;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * The payloads below follow twg 1.5's real replies (envelope, `data` list of
+ * work items with their fields inline, changelog `pageInfo`), with made-up
+ * content.
+ */
 final class JiraTest extends TestCase
 {
     private FakeProcessRunner $runner;
-
-    /** Registers a canned runner and returns it. */
-    private function startRunner(callable $fn): FakeProcessRunner
-    {
-        $r = new FakeProcessRunner();
-        $r->onRun = $fn;
-        $this->runner = $r;
-
-        return $r;
-    }
-    private const ISSUE_JSON = [
-        'key' => 'XXX-123',
-        'fields' => ['summary' => 'Fix product import', 'status' => ['name' => 'In Progress']],
-    ];
-
-    private const ISSUE_JSON_DIFF_STATUS = [
-        'key' => 'XXX-123',
-        'fields' => ['summary' => 'Fix product import', 'status' => ['name' => 'A FIX']],
-    ];
 
     private string $tmp;
 
     protected function setUp(): void
     {
         $this->tmp = TempDir::create('jira');
+        $this->runner = new FakeProcessRunner();
     }
 
-    /** @var array<string, mixed> view payload */
-    private array $view = self::ISSUE_JSON;
-
-    /** @param array<string, mixed>|null $view */
-    private function configure(?array $view = null): void
+    /** @param array<string, mixed> $issue */
+    private static function getReply(array $issue): string
     {
-        $this->view = $view ?? self::ISSUE_JSON;
-        $this->startRunner(function (array $argv, bool $check = true, ?float $timeout = null): string {
-            if (\in_array('view', $argv, true)) {
-                return json_encode($this->view, \JSON_THROW_ON_ERROR);
-            }
-            throw new \LogicException('unexpected acli argv');
-        });
+        return json_encode([
+            'apiVersion' => 'v2',
+            'command' => 'jira.workitem.get',
+            'data' => [$issue + ['id' => '10001', 'url' => 'https://acme.atlassian.net/browse/XXX-123']],
+            'meta' => ['resourceType' => 'jira.workitem'],
+        ], \JSON_THROW_ON_ERROR);
     }
 
-    private function cfg(): ProjectConfig
+    private const ISSUE = [
+        'key' => 'XXX-123',
+        'summary' => 'Fix product import',
+        'status' => ['name' => 'In Progress', 'statusCategory' => ['key' => 'indeterminate']],
+    ];
+
+    private const NOT_FOUND = '{"ok":false,"error":{"code":"TWG_TOOL_EXECUTION_FAILED","message":"Issue does not exist or you do not have permission to see it.","statusCode":404,"retry":{"recommended":false}}}';
+
+    /**
+     * @param list<array{0: string, 1: string, 2: string}> $statusChanges [created, from, to]
+     */
+    private static function changelogPage(array $statusChanges, ?string $nextCursor = null): string
+    {
+        $entries = [[
+            'id' => '1',
+            'created' => '2026-07-20T09:00:00.000+0200',
+            'items' => [['field' => 'priority', 'fieldId' => 'priority', 'fromString' => 'Medium', 'toString' => 'Minor']],
+        ]];
+        foreach ($statusChanges as $i => [$created, $from, $to]) {
+            $entries[] = [
+                'id' => (string) (100 + $i),
+                'author' => ['displayName' => 'QA'],
+                'created' => $created,
+                'items' => [['field' => 'status', 'fieldtype' => 'jira', 'fieldId' => 'status', 'fromString' => $from, 'toString' => $to]],
+            ];
+        }
+
+        return json_encode([
+            'apiVersion' => 'v2',
+            'command' => 'jira.workitem.changelog.query',
+            'data' => $entries,
+            'pageInfo' => ['hasNextPage' => null !== $nextCursor, 'nextCursor' => $nextCursor],
+        ], \JSON_THROW_ON_ERROR);
+    }
+
+    private function cfg(?string $site = 'acme.atlassian.net'): ProjectConfig
     {
         return new ProjectConfig(
             name: 'acme-pim',
@@ -76,7 +97,7 @@ final class JiraTest extends TestCase
                 provider: 'jira',
                 identity: 'acme@example.com',
                 projectKey: 'XXX',
-                site: 'acme.atlassian.net',
+                site: $site,
             ),
             sync: new SyncConfig(
                 strategy: 'rebase',
@@ -92,6 +113,19 @@ final class JiraTest extends TestCase
         );
     }
 
+    private function task(): Task
+    {
+        $task = new Task('acme-pim', 'xxx-123', $this->tmp, State::NeedsTesting);
+        $task->issue = new Issue('jira', 'XXX-123', 'https://acme.atlassian.net/browse/XXX-123', 'Fix product import', 'XXX');
+
+        return $task;
+    }
+
+    private function svc(): Jira
+    {
+        return new Jira($this->runner, new Time());
+    }
+
     public function testMatchUrl(): void
     {
         $provider = $this->svc();
@@ -101,61 +135,136 @@ final class JiraTest extends TestCase
         $this->assertNull($provider->matchUrl('https://github.com/a/b/issues/1', $c));
     }
 
-    public function testGetIssueParsesFields(): void
+    public function testGetIssueParsesTheWorkItem(): void
     {
-        $this->configure();
+        $this->runner->onRun = static fn (): string => self::getReply(self::ISSUE);
         $issue = $this->svc()->getIssue('XXX-123', $this->cfg());
         $this->assertSame('XXX-123', $issue->key);
         $this->assertSame('Fix product import', $issue->title);
         $this->assertSame('In Progress', $issue->status);
         $this->assertSame('XXX', $issue->projectKey);
-        $this->assertStringContainsString('browse/XXX-123', $issue->url);
+        $this->assertSame('https://acme.atlassian.net/browse/XXX-123', $issue->url);
     }
 
-    public function testIssueStatus(): void
+    public function testCallsTwgForPlainJsonOnTheProjectSite(): void
     {
-        $this->configure();
-        $this->assertSame('In Progress', $this->svc()->issueStatus('XXX-123', $this->cfg()));
+        $this->runner->onRun = static fn (): string => self::getReply(self::ISSUE);
+        $this->svc()->getIssue('XXX-123', $this->cfg());
+        $this->assertSame(
+            ['twg', 'jira', 'workitem', 'get', 'XXX-123', '--fields', 'summary,status', '-o', 'json', '--output-summary', 'none', '--site', 'acme.atlassian.net'],
+            $this->runner->calls[0][0],
+        );
     }
 
-    public function testFailureSignalEmptyWhenChangelogUnavailable(): void
+    public function testNoSiteFlagWithoutAConfiguredSite(): void
     {
-        $this->configure();
-        $task = new Task('acme-pim', 'xxx-123', $this->tmp, State::NeedsTesting);
-        $task->issue = $this->svc()->getIssue('XXX-123', $this->cfg());
-        $this->assertSame([], $this->svc()->failureSignalEvents($task, $this->cfg()));
+        $this->runner->onRun = static fn (): string => self::getReply(self::ISSUE);
+        $this->svc()->getIssue('XXX-123', $this->cfg(site: null));
+        $this->assertNotContains('--site', $this->runner->calls[0][0]);
     }
 
-    public function testFailureSignalEmptyEvenWhenStatusMatchesSignal(): void
+    public function testGetIssueSurfacesTwgsOwnError(): void
     {
-        $this->configure(self::ISSUE_JSON_DIFF_STATUS);
-        $task = new Task('acme-pim', 'xxx-123', $this->tmp, State::NeedsTesting);
-        $task->issue = $this->svc()->getIssue('XXX-123', $this->cfg());
-        $this->assertSame([], $this->svc()->failureSignalEvents($task, $this->cfg()));
+        $this->runner->onRun = static fn (): string => self::NOT_FOUND;
+
+        $this->expectException(PabloError::class);
+        $this->expectExceptionMessage('twg jira workitem get XXX-123 failed: Issue does not exist or you do not have permission to see it. (HTTP 404)');
+        $this->svc()->getIssue('XXX-123', $this->cfg());
     }
 
     public function testGetIssueUnreadableReplyIsAClearPabloError(): void
     {
-        $this->startRunner(static fn (): string => '');
+        $this->runner->onRun = static fn (): string => '';
 
-        $this->expectException(\Pablo\Support\PabloError::class);
-        $this->expectExceptionMessage('cannot parse acli jira workitem view XXX-123 output: Syntax error, got: (empty output)');
+        $this->expectException(PabloError::class);
+        $this->expectExceptionMessage('cannot parse twg jira workitem get XXX-123 output: Syntax error, got: (empty output)');
         $this->svc()->getIssue('XXX-123', $this->cfg());
+    }
+
+    public function testIssueStatus(): void
+    {
+        $this->runner->onRun = static fn (): string => self::getReply(self::ISSUE);
+        $this->assertSame('In Progress', $this->svc()->issueStatus('XXX-123', $this->cfg()));
+        $this->assertContains('status', $this->runner->calls[0][0]);
     }
 
     public function testIssueStatusUnreadableReplyIsQuestionMark(): void
     {
-        $this->startRunner(static fn (): string => '<html>');
+        $this->runner->onRun = static fn (): string => '<html>';
         $this->assertSame('?', $this->svc()->issueStatus('XXX-123', $this->cfg()));
     }
 
-    public function testSignalViaStatusFlag(): void
+    public function testIssueStatusTwgErrorIsQuestionMark(): void
     {
-        $this->assertTrue($this->svc()->supportsSignalViaStatus());
+        $this->runner->onRun = static fn (): string => self::NOT_FOUND;
+        $this->assertSame('?', $this->svc()->issueStatus('XXX-123', $this->cfg()));
     }
 
-    private function svc(): Jira
+    public function testBatchIssueStatusMapsFailuresToQuestionMark(): void
     {
-        return new Jira($this->runner ?? new FakeProcessRunner());
+        $this->runner->onRun = static fn (array $argv): string => \in_array('XXX-1', $argv, true)
+            ? self::getReply(['key' => 'XXX-1', 'status' => ['name' => 'Done']])
+            : self::NOT_FOUND;
+        $this->assertSame(
+            ['XXX-1' => 'Done', 'XXX-2' => '?'],
+            $this->svc()->batchIssueStatus(['XXX-1' => $this->cfg(), 'XXX-2' => $this->cfg()]),
+        );
+    }
+
+    public function testFailureSignalEventsComeFromTheChangelog(): void
+    {
+        $this->runner->onRun = static fn (): string => self::changelogPage([
+            ['2026-07-21T10:00:00.000+0200', 'To Do', 'In Progress'],
+            ['2026-07-22T10:00:00.000+0200', 'In Progress', 'A FIX'],
+            ['2026-07-23T10:00:00.000+0200', 'A FIX', 'In Progress'],
+            ['2026-07-24T10:00:00.000+0200', 'In Progress', 'A FIX'],
+        ]);
+
+        $events = $this->svc()->failureSignalEvents($this->task(), $this->cfg());
+
+        $this->assertSame(['2026-07-22T08:00:00+00:00', '2026-07-24T08:00:00+00:00'], array_map(
+            static fn (\DateTimeImmutable $d): string => $d->setTimezone(new \DateTimeZone('UTC'))->format('c'),
+            $events,
+        ));
+        $this->assertSame(
+            ['twg', 'jira', 'workitem', 'changelog', 'query', '--issue-id', 'XXX-123', '--first', '100', '-o', 'json', '--output-summary', 'none', '--site', 'acme.atlassian.net'],
+            $this->runner->calls[0][0],
+        );
+    }
+
+    public function testFailureSignalEventsFollowThePages(): void
+    {
+        $this->runner->onRun = static fn (array $argv): string => \in_array('--after', $argv, true)
+            ? self::changelogPage([['2026-07-24T10:00:00.000+0200', 'In Progress', 'A FIX']])
+            : self::changelogPage([['2026-07-22T10:00:00.000+0200', 'In Progress', 'A FIX']], 'cursor-2');
+
+        $events = $this->svc()->failureSignalEvents($this->task(), $this->cfg());
+
+        $this->assertCount(2, $events);
+        $this->assertCount(2, $this->runner->calls);
+        $this->assertSame(['--after', 'cursor-2'], \array_slice($this->runner->calls[1][0], 9, 2));
+    }
+
+    public function testNoFailureSignalWhenTheIssueNeverEnteredIt(): void
+    {
+        $this->runner->onRun = static fn (): string => self::changelogPage([['2026-07-22T10:00:00.000+0200', 'A FIX', 'Done']]);
+        $this->assertSame([], $this->svc()->failureSignalEvents($this->task(), $this->cfg()));
+    }
+
+    public function testNoChangelogCallWithoutAnIssue(): void
+    {
+        $task = $this->task();
+        $task->issue = null;
+        $this->assertSame([], $this->svc()->failureSignalEvents($task, $this->cfg()));
+        $this->assertSame([], $this->runner->calls);
+    }
+
+    public function testChangelogErrorIsAPabloError(): void
+    {
+        $this->runner->onRun = static fn (): string => self::NOT_FOUND;
+
+        $this->expectException(PabloError::class);
+        $this->expectExceptionMessage('twg jira workitem changelog query XXX-123 failed');
+        $this->svc()->failureSignalEvents($this->task(), $this->cfg());
     }
 }

@@ -25,7 +25,7 @@
     <tr><td>GitHub: pull requests and CI (followed on the repository's forge, whatever the issue tracker), or GitHub issues</td><td><a href="https://cli.github.com/"><code>gh</code></a></td><td><code>gh auth login</code></td></tr>
     <tr><td>GitLab: merge requests and CI, or GitLab issues (gitlab.com or self-hosted)</td><td><a href="https://gitlab.com/gitlab-org/cli"><code>glab</code></a></td><td><code>glab auth login</code> (<code>--hostname &lt;host&gt;</code> for a self-hosted GitLab)</td></tr>
     <tr><td>Gitea: pull requests and CI, or Gitea issues (gitea.com or self-hosted)</td><td><a href="https://gitea.com/gitea/cli"><code>gt</code></a>, the Gitea CLI (<code>brew install gitea-cli</code>)</td><td><code>gt auth login --host &lt;host&gt;</code></td></tr>
-    <tr><td>Jira issues, or Confluence pages</td><td><a href="https://www.atlassian.com/software/cli"><code>acli</code></a></td><td><code>acli auth login</code> for Jira; Confluence has its own, <code>acli confluence auth login</code></td></tr>
+    <tr><td>Jira issues, or Confluence pages</td><td><a href="https://developer.atlassian.com/cloud/twg-cli/"><code>twg</code></a>, Atlassian's Teamwork Graph CLI (<code>curl -fsSL https://teamwork-graph.atlassian.com/cli/install | bash</code>)</td><td>its installer logs you in; later, <code>twg login</code>. One login for Jira and Confluence</td></tr>
     <tr><td>Linear issues <span class="exp">experimental</span></td><td><a href="https://github.com/schpet/linear-cli"><code>linear</code></a></td><td>see its docs (checked with <code>linear auth whoami</code>)</td></tr>
   </tbody>
 </table>
@@ -159,7 +159,7 @@ php app/bin/pablo system:install    # or: castor install
 pablo system:setup    # the same checks as a wizard, one fix at a time
 </code></pre>
 
-<p><code>system:setup</code> stops at the first problem and prints the exact command to install or log in to the tool. Fix it, run <code>pablo system:setup</code> again, and it moves on to the next check. Tracker tools (<code>acli</code>, <code>linear</code>) are only checked once a project uses them.</p>
+<p><code>system:setup</code> stops at the first problem and prints the exact command to install or log in to the tool. Fix it, run <code>pablo system:setup</code> again, and it moves on to the next check. Tracker tools (<code>twg</code>, <code>linear</code>) are only checked once a project uses them.</p>
 
 <p>The doctor also checks that the installed agents are up to date: <code>~/.config/opencode/agents/</code> under OpenCode; <code>~/.pablo/runtime/claude/agents.json</code>, the <code>~/.claude/agents/pablo-*.md</code> files, the command and the skill under Claude Code; the agent files and skills in <code>~/.copilot/</code> under Copilot. If one is reported stale, run <code>pablo system:generate-agents</code>.</p>
 
@@ -204,7 +204,7 @@ pablo system:setup    # the same checks as a wizard, one fix at a time
 <ol>
   <li>the directories listed under <code>scheduler.path</code> in <code>~/.pablo/config.yaml</code>, if any (see <a href="page:configuration#global-only-keys">Configuration</a>);</li>
   <li><code>~/.local/bin</code> and <code>~/bin</code>;</li>
-  <li>the directory where it finds, on your <code>PATH</code>, each command PABLO may call: the selected runtime's CLI (<code>opencode</code>, <code>claude</code> or <code>copilot</code>), the selected ADE's CLI (<code>orca-ide</code> on Linux, <code>orca</code> on macOS, or <code>openchamber</code>), <code>git</code>, <code>gh</code>, <code>node</code> (npm and pnpm shims need it), <code>acli</code>, <code>linear</code>, <code>bash</code>, <code>setsid</code>, <code>perl</code> (the macOS fallback for <code>setsid</code>), <code>script</code> and <code>brew</code>;</li>
+  <li>the directory where it finds, on your <code>PATH</code>, each command PABLO may call: the selected runtime's CLI (<code>opencode</code>, <code>claude</code> or <code>copilot</code>), the selected ADE's CLI (<code>orca-ide</code> on Linux, <code>orca</code> on macOS, or <code>openchamber</code>), <code>git</code>, <code>gh</code>, <code>node</code> (npm and pnpm shims need it), <code>twg</code>, <code>linear</code>, <code>bash</code>, <code>setsid</code>, <code>perl</code> (the macOS fallback for <code>setsid</code>), <code>script</code> and <code>brew</code>;</li>
   <li>the system directories (<code>/usr/local/bin</code>, <code>/usr/bin</code>, <code>/bin</code>, …).</li>
 </ol>
 
@@ -213,7 +213,7 @@ pablo system:setup    # the same checks as a wizard, one fix at a time
 <h3>First install on macOS</h3>
 
 <ol>
-  <li>Install the prerequisites, including <code>acli auth login</code> if you use Jira (<code>acli confluence auth login</code> for Confluence).</li>
+  <li>Install the prerequisites, including <code>twg</code> if you use Jira or Confluence (its installer logs you in).</li>
   <li>Run the installer and look for “com.pablo.dispatch loaded”.</li>
   <li>Run <code>pablo system:doctor</code>: everything should be ✅.</li>
   <li>Watch a run: <code>tail -f ~/.pablo/logs/dispatch.log</code>.</li>

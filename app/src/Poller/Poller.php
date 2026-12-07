@@ -78,7 +78,7 @@ final class Poller
             State::CiRed => [$this->checkCiGreen(...)],
             State::ReadyToReview, State::WaitingReview => [$this->checkCiRed(...), $this->checkReviews(...)],
             State::Approved => [$this->checkCiRed(...)],
-            State::NeedsTesting => [fn (TaskCtx $ctx, PollPrs $prs): ?State => $this->checkFailureSignal($ctx, $trackerStatuses)],
+            State::NeedsTesting => [fn (TaskCtx $ctx, PollPrs $prs): ?State => $this->checkFailureSignal($ctx)],
             State::RequestChanges => [$this->checkFeedbackAddressed(...)],
             default => [],
         };
@@ -156,8 +156,7 @@ final class Poller
         return State::ReadyToReview;
     }
 
-    /** @param array<string, string>|null $trackerStatuses key => status snapshot for this poll cycle */
-    private function checkFailureSignal(TaskCtx $ctx, ?array $trackerStatuses): ?State
+    private function checkFailureSignal(TaskCtx $ctx): ?State
     {
         $task = $ctx->task;
         if (null === $ctx->cfg->testing->failureSignal || null === $task->needsTestingEnteredAt) {
@@ -172,30 +171,12 @@ final class Poller
             $provider->failureSignalEvents($task, $ctx->cfg),
             static fn (\DateTimeImmutable $stamp) => $stamp > $baseline && $stamp > $lastHandled,
         ));
-        if ([] !== $events) {
-            $max = max($events);
-            $task->lastHandledSignalAt = $max->format('c');
-
-            return State::TestingFailed;
+        if ([] === $events) {
+            return null;
         }
+        $task->lastHandledSignalAt = max($events)->format('c');
 
-        // Observed-transition fallback (Jira): seeing the issue *enter* the
-        // failure status between two polls counts as one event.
-        if ($provider->supportsSignalViaStatus() && null !== $task->issue) {
-            $current = null !== $trackerStatuses && isset($trackerStatuses[$task->issue->key])
-                ? $trackerStatuses[$task->issue->key]
-                : $provider->issueStatus($task->issue->key, $ctx->cfg);
-            $previous = $task->lastSeenIssueStatus;
-            $task->lastSeenIssueStatus = $current;
-            $ctx->store->save($task);
-            if ($current === $ctx->cfg->testing->failureSignal && $previous !== $ctx->cfg->testing->failureSignal) {
-                $task->lastHandledSignalAt = $this->time->utcnow();
-
-                return State::TestingFailed;
-            }
-        }
-
-        return null;
+        return State::TestingFailed;
     }
 
     // ----------------------------------------------------------- polling ----
@@ -463,7 +444,7 @@ final class Poller
             }
             // A lookup that came back empty or unresolved ("?") means the CLI
             // failed — treat it like the error above and keep the last known
-            // value so a transient acli hiccup never poisons the display cache.
+            // value so a transient tracker CLI hiccup never poisons the display cache.
             if ('' === $trackerStatus || '?' === $trackerStatus) {
                 $trackerStatus = $previous;
             }

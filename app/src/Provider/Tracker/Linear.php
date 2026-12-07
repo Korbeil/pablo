@@ -19,7 +19,7 @@ final class Linear implements Provider
     /**
      * The linear CLI is a Deno binary making GraphQL calls to api.linear.app;
      * `issue view` returns the whole history and `issue list` may paginate,
-     * so allow the same headroom as acli rather than gh's 20 s.
+     * so allow the same headroom as twg rather than gh's 20 s.
      */
     private const LINEAR_CALL_TIMEOUT_S = 30;
 
@@ -32,11 +32,6 @@ final class Linear implements Provider
     public function name(): string
     {
         return 'linear';
-    }
-
-    public function supportsSignalViaStatus(): bool
-    {
-        return false;
     }
 
     public function matchUrl(string $url, ProjectConfig $cfg): ?string

@@ -74,16 +74,10 @@ final class StateMachineTest extends TestCase
         $this->agents = new FakeAgents();
         $this->ctx = new TaskCtx(task: $this->task, cfg: $this->cfg, store: $this->store, agents: $this->agents);
         $this->gh = new FakeForge();
-        $providers = new class implements \Pablo\Provider\Tracker\ProviderRegistryInterface {
-            public function get(string $name): \Pablo\Provider\Tracker\Provider
-            {
-                throw new \LogicException('not used');
-            }
-        };
         $git = new FakeGit();
         $git->originUrl = 'git@github.com:acme/wallet-kit.git';
         $repoSlug = new RepoSlug($git);
-        $this->sm = new StateMachine($this->gh, $providers, $repoSlug, new Time(), Registries::hooks());
+        $this->sm = new StateMachine($this->gh, $repoSlug, new Time(), Registries::hooks());
     }
 
     protected function tearDown(): void
@@ -409,22 +403,6 @@ final class StateMachineTest extends TestCase
         $this->assertFalse($this->task->ciIgnored);
     }
 
-    public function testNeedsTestingSeedsLastSeenStatus(): void
-    {
-        $providers = new class implements \Pablo\Provider\Tracker\ProviderRegistryInterface {
-            public function get(string $name): \Pablo\Provider\Tracker\Provider
-            {
-                return new FakeStatusProvider('A FIX');
-            }
-        };
-        $git = new FakeGit();
-        $git->originUrl = 'git@github.com:acme/wallet-kit.git';
-        $this->sm = new StateMachine(new FakeForge(), $providers, new RepoSlug($git), new Time(), Registries::hooks());
-        $this->task->state = State::WaitingReview;
-        $this->sm->enterState($this->ctx, State::NeedsTesting);
-        $this->assertSame('A FIX', $this->task->lastSeenIssueStatus);
-    }
-
     private FakeGit $hookGit;
 
     /** @param list<State>|null $states */
@@ -434,7 +412,7 @@ final class StateMachineTest extends TestCase
         $git = $this->hookGit = new FakeGit();
         $git->originUrl = 'git@github.com:acme/wallet-kit.git';
         $repoSlug = new RepoSlug($git);
-        $this->sm = new StateMachine($this->gh, new StubProviders(), $repoSlug, new Time(), new Hooks($runner, $repoSlug), new FakeAnalytics());
+        $this->sm = new StateMachine($this->gh, $repoSlug, new Time(), new Hooks($runner, $repoSlug), new FakeAnalytics());
         $this->ctx = new TaskCtx(task: $this->task, cfg: new ProjectConfig(
             name: $this->cfg->name,
             type: $this->cfg->type,
@@ -529,52 +507,5 @@ final class StateMachineTest extends TestCase
         $this->task->state = State::Draft;
         $this->sm->enterState($this->ctx, State::ReadyToReview);
         $this->assertCount(1, $runner->runs);
-    }
-}
-
-final class FakeStatusProvider implements \Pablo\Provider\Tracker\Provider
-{
-    public function __construct(private string $status = 'ok')
-    {
-    }
-
-    public function name(): string
-    {
-        return 'github';
-    }
-
-    public function supportsSignalViaStatus(): bool
-    {
-        return true;
-    }
-
-    public function matchUrl(string $url, ProjectConfig $cfg): ?string
-    {
-        return null;
-    }
-
-    public function getIssue(string $ref, ProjectConfig $cfg): Issue
-    {
-        throw new \LogicException();
-    }
-
-    public function issueStatus(string $key, ProjectConfig $cfg): string
-    {
-        return $this->status;
-    }
-
-    public function batchIssueStatus(array $issues): array
-    {
-        $result = [];
-        foreach ($issues as $key => $_) {
-            $result[$key] = $this->status;
-        }
-
-        return $result;
-    }
-
-    public function failureSignalEvents(Task $task, ProjectConfig $cfg): array
-    {
-        return [];
     }
 }

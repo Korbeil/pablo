@@ -19,9 +19,9 @@ use Symfony\Component\Process\ExecutableFinder;
  *
  * Derives the required CLI set from the configured projects. gh when a
  * project is on GitHub (forge or issues) or none is configured yet, glab
- * when one is on GitLab, gt (the Gitea CLI) when one is on Gitea; acli (Jira) and a separate acli-confluence probe when a project
- * configures a Confluence space, only for jira projects; linear only when a
- * project uses that provider; the selected agent runtime's CLI and the
+ * when one is on GitLab, gt (the Gitea CLI) when one is on Gitea; twg
+ * (Atlassian's Teamwork Graph CLI, one login for Jira and Confluence) when a
+ * project uses Jira; linear only when a project uses that provider; the selected agent runtime's CLI and the
  * selected ADE's (if it needs one), each described by its own CliProbe.
  */
 final class Doctor
@@ -49,7 +49,6 @@ final class Doctor
     public function requiredClis(array $projects): array
     {
         $required = [] === $projects ? ['gh' => true] : [];
-        $needsConfluence = false;
         foreach ($projects as $cfg) {
             $required[match ($this->forgeOf($cfg)) {
                 'gitlab' => 'glab',
@@ -63,16 +62,10 @@ final class Doctor
             } elseif ('gitea' === $cfg->tracker->provider) {
                 $required['gt'] = true;
             } elseif ('jira' === $cfg->tracker->provider) {
-                $required['acli'] = true;
-                if (null !== $cfg->confluenceSpace) {
-                    $needsConfluence = true;
-                }
+                $required['twg'] = true;
             } elseif ('linear' === $cfg->tracker->provider) {
                 $required['linear'] = true;
             }
-        }
-        if ($needsConfluence) {
-            $required['acli-confluence'] = true;
         }
         // Only the selected ADE and runtime are required: nobody needs the CLI
         // of an ADE or a runtime they do not use.
@@ -148,22 +141,27 @@ final class Doctor
     }
 
     /**
-     * The tracker CLIs. Soft: a dead acli/linear only degrades the projects
+     * The tracker CLIs. Soft: a dead twg/linear only degrades the projects
      * using that provider, it never blocks a dispatch run.
      *
      * @return array<string, CliProbe>
      */
     private static function trackerProbes(): array
     {
-        $acli = [
-            'Darwin' => 'brew tap atlassian-labs/acli && brew install acli',
-            'Linux' => 'brew tap atlassian-labs/acli && brew install acli',
-        ];
-        $acliDocs = 'https://developer.atlassian.com/cloud/acli/';
+        // twg's installer is the same on macOS and Linux (a single binary in
+        // ~/.local/bin, plus its own OAuth refresh job); `twg whoami` fails
+        // when no login is saved or the saved one can't be refreshed.
+        $twgInstall = 'curl -fsSL https://teamwork-graph.atlassian.com/cli/install | bash';
 
         return [
-            'acli' => new CliProbe('acli', ['acli', 'jira', 'auth', 'status'], 'run: acli auth login', $acli, $acliDocs, soft: true),
-            'acli-confluence' => new CliProbe('acli-confluence', ['acli', 'confluence', 'auth', 'status'], 'run: acli confluence auth login', $acli, $acliDocs, soft: true),
+            'twg' => new CliProbe(
+                'twg',
+                ['twg', 'whoami'],
+                'run: twg login (one login for Jira and Confluence; PABLO no longer uses acli)',
+                ['Darwin' => $twgInstall, 'Linux' => $twgInstall],
+                'https://developer.atlassian.com/cloud/twg-cli/',
+                soft: true,
+            ),
             'linear' => new CliProbe(
                 'linear',
                 ['linear', 'auth', 'whoami'],

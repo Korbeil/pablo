@@ -50,7 +50,7 @@ final class DispatchTest extends TestCase
         $gh = new \Pablo\Tests\FakeForge();
         $repoSlug = new \Pablo\Support\RepoSlug($git);
         $providers = new \Pablo\Tests\StubProviders();
-        $sm = new \Pablo\StateMachine\StateMachine($gh, $providers, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
+        $sm = new \Pablo\StateMachine\StateMachine($gh, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
         $sync = new \Pablo\Provider\Git\Sync($git, $gh, $repoSlug, $time, \Pablo\Tests\Registries::runtimes($global));
         $poller = new \Pablo\Poller\Poller($gh, $git, $providers, $repoSlug, $sm, $time, new \Pablo\Agents\Runtime\OpenCode\OpenCodeUsage($this->runner), \Pablo\Tests\Registries::hooks());
         $stamps = new \Pablo\Dispatch\Stamps();
@@ -297,7 +297,7 @@ YAML);
         $errors = $this->dispatch->preflightErrors([]);
         $out = (string) ob_get_clean();
         $this->assertSame([], $errors);
-        $this->assertStringNotContainsString('acli', $out);
+        $this->assertStringNotContainsString('twg', $out);
         $this->assertStringNotContainsString('linear', $out);
     }
 
@@ -677,7 +677,7 @@ YAML);
         $runners = ['poll' => function (ProjectConfig $c, Store $s): void { $this->ran[] = ['poll', $c->name]; }];
         $store = new Store($this->tmp.'/state');
         $this->runDispatch($projects, $store, $runners, $now);
-        $this->assertContains('acli', $this->probedClis());
+        $this->assertContains('twg', $this->probedClis());
 
         // Only b is due again: the Jira CLI is not needed by this run.
         $this->stampAge('b', 'poll', 11 * 60);
@@ -686,7 +686,7 @@ YAML);
         $this->runDispatch($projects, $store, $runners, $now + 1);
         $this->assertSame([['poll', 'b']], $this->ran);
         $this->assertContains('gh', $this->probedClis());
-        $this->assertNotContains('acli', $this->probedClis());
+        $this->assertNotContains('twg', $this->probedClis());
     }
 
     /**

@@ -118,7 +118,7 @@ final class Dispatch
                 continue;
             }
             // Soft requirements: warn and continue. An ADE's launcher falls
-            // back to a headless run; a dead acli/linear only degrades the
+            // back to a headless run; a dead twg/linear only degrades the
             // projects that use that provider (they fail per-project at
             // runtime), it never blocks the whole run.
             if ($this->doctor->isSoft($result->cli)) {

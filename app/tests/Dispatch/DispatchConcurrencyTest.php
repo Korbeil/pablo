@@ -80,7 +80,7 @@ final class DispatchConcurrencyTest extends TestCase
         $gh = new \Pablo\Tests\FakeForge();
         $repoSlug = new \Pablo\Support\RepoSlug($git);
         $providers = new \Pablo\Tests\StubProviders();
-        $sm = new \Pablo\StateMachine\StateMachine($gh, $providers, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
+        $sm = new \Pablo\StateMachine\StateMachine($gh, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
         $sync = new \Pablo\Provider\Git\Sync($git, $gh, $repoSlug, $time, \Pablo\Tests\Registries::runtimes($global));
         $poller = new \Pablo\Poller\Poller($gh, $git, $providers, $repoSlug, $sm, $time, new \Pablo\Agents\Runtime\OpenCode\OpenCodeUsage($runner), \Pablo\Tests\Registries::hooks());
         // Each clock read is one second later: timeouts and deadlines without sleeping.

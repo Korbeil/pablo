@@ -52,11 +52,6 @@ final class FakeProvider implements Provider
         return 'github';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return false;
-    }
-
     public function matchUrl(string $url, ProjectConfig $cfg): ?string
     {
         return null;

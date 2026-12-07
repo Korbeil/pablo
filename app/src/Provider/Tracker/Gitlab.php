@@ -36,11 +36,6 @@ final class Gitlab implements Provider
         return 'gitlab';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return false;
-    }
-
     public function matchUrl(string $url, ProjectConfig $cfg): ?string
     {
         if (1 !== preg_match('#^https?://([^/]+)/(.+?)/-/(?:issues|work_items)/(\d+)(?:[/?\#]|$)#', $url, $m)) {

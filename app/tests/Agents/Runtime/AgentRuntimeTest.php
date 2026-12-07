@@ -100,7 +100,7 @@ final class AgentRuntimeTest extends TestCase
         $command = $runtime->launchCommand('task-analyst', "Analyze issue #45 — it's urgent", 'sonnet', $sid);
         $this->assertStringStartsWith("claude -p --agents '/home/u/.pablo/runtime/claude/agents.json' --agent task-analyst --model sonnet --session-id {$sid} --strict-mcp-config --permission-mode dontAsk --allowedTools ", $command);
         $this->assertStringContainsString("'Bash(git push*)' 'Bash(rtk git push*)'", $command);
-        $this->assertStringContainsString("'Bash(*acli jira workitem edit*)'", $command);
+        $this->assertStringContainsString("'Bash(*twg jira workitem update*)'", $command);
         // The prompt comes last, after `--`, so the variadic tool lists stop before it.
         $this->assertStringEndsWith(' -- '.escapeshellarg("Analyze issue #45 — it's urgent"), $command);
 

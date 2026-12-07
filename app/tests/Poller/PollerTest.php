@@ -73,11 +73,6 @@ final class FakePollProvider implements Provider
         return 'github';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return true;
-    }
-
     public function matchUrl(string $url, ProjectConfig $cfg): ?string
     {
         return null;
@@ -93,19 +88,6 @@ final class PollerTest extends TestCase
 {
     private FakePollProvider $provider;
 
-    private function providerRegistry(): \Pablo\Provider\Tracker\ProviderRegistryInterface
-    {
-        return new class($this->provider) implements \Pablo\Provider\Tracker\ProviderRegistryInterface {
-            public function __construct(private readonly Provider $provider)
-            {
-            }
-
-            public function get(string $name): Provider
-            {
-                return $this->provider;
-            }
-        };
-    }
     private FakeAgents $agents;
     private \Pablo\Tests\FakeForge $gh;
     private \Pablo\Tests\FakeGit $git;
@@ -147,7 +129,7 @@ final class PollerTest extends TestCase
         $git->originUrl = 'git@github.com:acme/proj.git';
         $repoSlug = new RepoSlug($git);
         $time = new \Pablo\Domain\Time();
-        $sm = new StateMachine($this->gh, $this->providers, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
+        $sm = new StateMachine($this->gh, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
         $this->poller = new Poller($this->gh, $this->git, $this->providers, $repoSlug, $sm, $time, new \Pablo\Agents\Runtime\OpenCode\OpenCodeUsage($this->runner), \Pablo\Tests\Registries::hooks());
     }
 
@@ -158,7 +140,7 @@ final class PollerTest extends TestCase
         $git->originUrl = 'git@github.com:acme/proj.git';
         $repoSlug = new RepoSlug($git);
         $time = new \Pablo\Domain\Time();
-        $sm = new StateMachine($this->gh, $this->providers, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
+        $sm = new StateMachine($this->gh, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
 
         return new Poller($this->gh, $this->git, $this->providers, $repoSlug, $sm, $time, new \Pablo\Agents\Runtime\OpenCode\OpenCodeUsage($this->runner), \Pablo\Tests\Registries::hooks(), $analytics);
     }
@@ -493,7 +475,7 @@ final class PollerTest extends TestCase
         $this->assertSame(State::NeedsTesting, $this->taskOrFail($store)->state);
     }
 
-    public function testStatusTransitionTriggersTestingFailed(): void
+    public function testHistoryEventTriggersWithoutAnExtraStatusCall(): void
     {
         $e = $this->newEnv();
         $cfg = $this->cfg($e['tmp']);
@@ -501,57 +483,6 @@ final class PollerTest extends TestCase
         $store->save($this->task($e['tmp'], State::NeedsTesting));
         $this->setState($store, State::NeedsTesting, [
             'needsTestingEnteredAt' => '2026-07-22T00:00:00+00:00',
-            'lastSeenIssueStatus' => 'In Testing',
-        ]);
-        $this->provider->issueStatus = 'qa-failed';
-        $this->poll($cfg, $store);
-        $this->assertSame(State::TestingFailed, $this->taskOrFail($store)->state);
-        $this->assertNotNull($this->taskOrFail($store)->lastHandledSignalAt);
-        $this->assertSame(['task-feedback'], $this->agents->launch);
-    }
-
-    public function testStatusAlreadyFailedAtEntryDoesNotTrigger(): void
-    {
-        $e = $this->newEnv();
-        $cfg = $this->cfg($e['tmp']);
-        $store = new Store($e['tmp'].'/state');
-        $store->save($this->task($e['tmp'], State::NeedsTesting));
-        $this->setState($store, State::NeedsTesting, [
-            'needsTestingEnteredAt' => '2026-07-22T00:00:00+00:00',
-            'lastSeenIssueStatus' => 'qa-failed',
-        ]);
-        $this->provider->issueStatus = 'qa-failed';
-        $this->poll($cfg, $store);
-        $this->assertSame(State::NeedsTesting, $this->taskOrFail($store)->state);
-    }
-
-    public function testStatusPersistingDoesNotRetrigger(): void
-    {
-        $e = $this->newEnv();
-        $cfg = $this->cfg($e['tmp']);
-        $store = new Store($e['tmp'].'/state');
-        $store->save($this->task($e['tmp'], State::NeedsTesting));
-        $this->setState($store, State::NeedsTesting, [
-            'needsTestingEnteredAt' => '2026-07-22T00:00:00+00:00',
-            'lastSeenIssueStatus' => 'In Testing',
-        ]);
-        $this->provider->issueStatus = 'qa-failed';
-        $this->poll($cfg, $store);
-        $this->assertSame(State::TestingFailed, $this->taskOrFail($store)->state);
-        $this->setState($store, State::NeedsTesting, ['needsTestingEnteredAt' => '2026-07-23T00:00:00+00:00']);
-        $this->poll($cfg, $store);
-        $this->assertSame(State::NeedsTesting, $this->taskOrFail($store)->state);
-    }
-
-    public function testChangelogPathStillPreferred(): void
-    {
-        $e = $this->newEnv();
-        $cfg = $this->cfg($e['tmp']);
-        $store = new Store($e['tmp'].'/state');
-        $store->save($this->task($e['tmp'], State::NeedsTesting));
-        $this->setState($store, State::NeedsTesting, [
-            'needsTestingEnteredAt' => '2026-07-22T00:00:00+00:00',
-            'lastSeenIssueStatus' => 'In Testing',
         ]);
         $this->provider->events = [new \DateTimeImmutable('2026-07-23T00:00:00+00:00')];
         $this->provider->issueStatus = 'In Testing';
@@ -841,7 +772,7 @@ final class PollerTest extends TestCase
         $repoSlug = new RepoSlug($git);
         $time = new \Pablo\Domain\Time();
         $hooks = new \Pablo\Hooks\Hooks($runner, $repoSlug);
-        $poller = new Poller($this->gh, $this->git, $this->providers, $repoSlug, new StateMachine($this->gh, $this->providers, $repoSlug, $time, $hooks, new FakeAnalytics()), $time, new \Pablo\Agents\Runtime\OpenCode\OpenCodeUsage($this->runner), $hooks, new FakeAnalytics());
+        $poller = new Poller($this->gh, $this->git, $this->providers, $repoSlug, new StateMachine($this->gh, $repoSlug, $time, $hooks, new FakeAnalytics()), $time, new \Pablo\Agents\Runtime\OpenCode\OpenCodeUsage($this->runner), $hooks, new FakeAnalytics());
 
         $poller->pollProject($cfg, $store, $this->agents);
         $this->assertSame(['agent-finished'], $runner->events());
@@ -1156,7 +1087,7 @@ final class PollerTest extends TestCase
         $task->ciIgnored = true;
         $store->save($task);
         $ctx = new TaskCtx($task, $cfg, $store, $this->agents);
-        $sm = new StateMachine($this->gh, $this->providerRegistry(), new RepoSlug($this->git), new \Pablo\Domain\Time(), \Pablo\Tests\Registries::hooks());
+        $sm = new StateMachine($this->gh, new RepoSlug($this->git), new \Pablo\Domain\Time(), \Pablo\Tests\Registries::hooks());
         $sm->enterState($ctx, State::Draft);
         $this->assertFalse($task->ciIgnored);
     }
@@ -1292,7 +1223,7 @@ final class PollerTest extends TestCase
         $noOrigin = new \Pablo\Tests\FakeGit(); // no origin remote: no slug
         $repoSlug = new RepoSlug($noOrigin);
         $time = new \Pablo\Domain\Time();
-        $poller = new Poller($this->gh, $this->git, $this->providers, $repoSlug, new StateMachine($this->gh, $this->providers, $repoSlug, $time, \Pablo\Tests\Registries::hooks()), $time, new \Pablo\Agents\Runtime\OpenCode\OpenCodeUsage($this->runner), \Pablo\Tests\Registries::hooks());
+        $poller = new Poller($this->gh, $this->git, $this->providers, $repoSlug, new StateMachine($this->gh, $repoSlug, $time, \Pablo\Tests\Registries::hooks()), $time, new \Pablo\Agents\Runtime\OpenCode\OpenCodeUsage($this->runner), \Pablo\Tests\Registries::hooks());
 
         $events = $poller->pollProject($cfg, $store, $this->agents);
 

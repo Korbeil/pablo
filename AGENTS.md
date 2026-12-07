@@ -69,6 +69,9 @@ castor qa:cs:check                          # same as cs-fixer but --dry-run (CI
 castor qa:twig-cs-fixer                     # twig-cs-fixer (app/templates)
 castor site:build                           # build the website into _site/ (fails on a broken page: link)
 castor site:serve                           # build + preview it on http://127.0.0.1:8000
+castor twg:deny-list                        # regenerate opencode/agents/shared/twg-deny.txt (the twg
+                                            # commands agents may not run, rendered into {{TWG_DENY}})
+                                            # from the installed twg's own help: rerun after a twg upgrade
 (cd app && composer test)                   # same as castor qa:test (composer test:serial = --serial)
 (cd app && vendor/bin/phpunit tests/StateMachine/StateMachineTest.php)  # one file, plain phpunit
 castor build:binary [--micro=<micro.sfx> --spc=<spc>]  # dist/pablo.phar (+ dist/pablo, the static binary)

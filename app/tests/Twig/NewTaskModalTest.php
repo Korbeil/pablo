@@ -37,11 +37,6 @@ final class StartIssueProvider implements Provider
         return 'github';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return false;
-    }
-
     public function matchUrl(string $url, ProjectConfig $cfg): ?string
     {
         return 'https://github.com/acme/wallet-kit/issues/9' === $url ? '9' : null;
@@ -153,7 +148,7 @@ YAML,
             $providers,
             new Naming(),
             $this->git,
-            new StateMachine(new FakeForge(), $providers, new RepoSlug($this->git), new Time(), \Pablo\Tests\Registries::hooks()),
+            new StateMachine(new FakeForge(), new RepoSlug($this->git), new Time(), \Pablo\Tests\Registries::hooks()),
             new TaskSummarizer(new FakeProcessRunner(), \Pablo\Tests\Registries::runtimes()),
             $this->analytics,
             $this->store,

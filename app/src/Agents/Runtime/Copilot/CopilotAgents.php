@@ -129,8 +129,8 @@ final class CopilotAgents
 
     /**
      * An OpenCode shell glob as Copilot `shell(...)` rules. Copilot matches a
-     * command prefix, so the surrounding `*` are dropped (`*acli jira
-     * workitem edit*` → `acli jira workitem edit`); each prefix is emitted
+     * command prefix, so the surrounding `*` are dropped (`*twg jira
+     * workitem update*` → `twg jira workitem update`); each prefix is emitted
      * bare and with `:*` (the command followed by arguments), raw and
      * `rtk`-prefixed.
      *

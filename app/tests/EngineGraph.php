@@ -84,7 +84,7 @@ final class EngineGraph
         $this->analytics = new FakeAnalytics();
         $this->hookRunner = new FakeHookRunner();
         $this->hooks = new Hooks($this->hookRunner, $this->repoSlug);
-        $this->stateMachine = new StateMachine($this->gh, $this->providers, $this->repoSlug, $this->time, $this->hooks, $this->analytics);
+        $this->stateMachine = new StateMachine($this->gh, $this->repoSlug, $this->time, $this->hooks, $this->analytics);
         $this->yolo = new YoloPipeline($this->stateMachine, $this->time);
         $this->stamps = new Stamps();
         $this->doctor = new Doctor($this->runner, $this->runtimes, $this->ades);

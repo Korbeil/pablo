@@ -148,7 +148,7 @@ YAML;
         $this->assertStringContainsString('re-run this command', $display);
         $this->assertStringNotContainsString('orca', $display);
         $this->assertStringNotContainsString('opencode', $display);
-        $this->assertStringNotContainsString('acli', $display);
+        $this->assertStringNotContainsString('twg', $display);
     }
 
     public function testSkipsGreenChecksToFirstFailure(): void
@@ -186,39 +186,33 @@ YAML;
         $display = $tester->getDisplay();
 
         $this->assertStringContainsString('All required CLIs are installed', $display);
-        $this->assertStringNotContainsString('acli', $display);
+        $this->assertStringNotContainsString('twg', $display);
         $this->assertStringNotContainsString('linear', $display);
     }
 
-    public function testAcliShownForJiraProject(): void
+    public function testTwgShownForJiraProject(): void
     {
         $this->writeProject('acme', 'jira');
         $this->onWhich = static fn (string $name): string => '/usr/bin/'.$name;
-        $this->runner->onProbe = static fn (array $argv): \Pablo\Support\ProbeResult => (['acli', 'jira', 'auth', 'status'] === $argv) ? new \Pablo\Support\ProbeResult(1, 'not authenticated') : new \Pablo\Support\ProbeResult(0, 'ok');
+        $this->runner->onProbe = static fn (array $argv): \Pablo\Support\ProbeResult => (['twg', 'whoami'] === $argv) ? new \Pablo\Support\ProbeResult(1, 'not authenticated') : new \Pablo\Support\ProbeResult(0, 'ok');
 
         $tester = $this->setupTester();
         $display = $tester->getDisplay();
 
-        $this->assertStringContainsString('acli', $display);
-        $this->assertStringContainsString('acli auth login', $display);
+        $this->assertStringContainsString('twg', $display);
+        $this->assertStringContainsString('twg login', $display);
         $this->assertStringNotContainsString('linear', $display);
     }
 
-    public function testAcliConfluenceShownWhenSpaceConfigured(): void
+    public function testAConfluenceSpaceNeedsNoSecondLogin(): void
     {
         $this->writeProject('acme', 'jira', 'PIM');
-        $this->onWhich = static fn (string $name): string => '/usr/bin/'.$name;
-        $this->runner->onProbe = static fn (array $argv): \Pablo\Support\ProbeResult => match (true) {
-            ['acli', 'jira', 'auth', 'status'] === $argv => new \Pablo\Support\ProbeResult(0, 'ok'),
-            ['acli', 'confluence', 'auth', 'status'] === $argv => new \Pablo\Support\ProbeResult(1, 'not authenticated'),
-            default => new \Pablo\Support\ProbeResult(0, 'ok'),
-        };
+        $this->allOkProbes();
 
         $tester = $this->setupTester();
-        $display = $tester->getDisplay();
 
-        $this->assertStringContainsString('acli-confluence', $display);
-        $this->assertStringContainsString('acli confluence auth login', $display);
+        $this->assertStringContainsString('All required CLIs are installed', $tester->getDisplay());
+        $this->assertStringNotContainsString('confluence', $tester->getDisplay());
     }
 
     public function testLinearShownForLinearProject(): void
@@ -232,6 +226,6 @@ YAML;
 
         $this->assertStringContainsString('linear', $display);
         $this->assertStringContainsString('linear auth login', $display);
-        $this->assertStringNotContainsString('acli', $display);
+        $this->assertStringNotContainsString('twg', $display);
     }
 }

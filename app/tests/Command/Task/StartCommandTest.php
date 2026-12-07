@@ -40,11 +40,6 @@ final class FakeStartProvider implements Provider
         return null !== $this->issue ? $this->issue->provider : 'github';
     }
 
-    public function supportsSignalViaStatus(): bool
-    {
-        return false;
-    }
-
     public function matchUrl(string $url, ProjectConfig $cfg): ?string
     {
         if (null !== $this->issue && $url === $this->issue->url) {
@@ -210,7 +205,7 @@ YAML,
         $repoSlug = new RepoSlug($this->git);
         $registry = $this->currentProviders;
         $gh = new FakeForge();
-        $sm = new StateMachine($gh, $registry, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
+        $sm = new StateMachine($gh, $repoSlug, $time, \Pablo\Tests\Registries::hooks());
         $starter = new TaskStarter(
             $this->currentProviders,
             new Naming(),
