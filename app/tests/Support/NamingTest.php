@@ -33,6 +33,12 @@ final class NamingTest extends TestCase
         $this->assertSame('a-emit-weird-chars', (new Naming())->slugBranch('A', 'Émit weird  ---   chars?!'));
     }
 
+    public function testSlugBranchWithoutProjectKey(): void
+    {
+        $this->assertSame('refactor-auth', (new Naming())->slugBranch(null, 'Refactor auth'));
+        $this->assertSame('task', (new Naming())->slugBranch(null, '?!'));
+    }
+
     public function testDedupeReturnsBaseWhenFree(): void
     {
         $this->assertSame('xxx-123', (new Naming())->dedupe('xxx-123', []));

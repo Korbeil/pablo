@@ -67,7 +67,7 @@ final class Gitea implements Provider
             key: (string) ($data['number'] ?? ltrim($ref, '#')),
             url: (string) ($data['html_url'] ?? ''),
             title: (string) ($data['title'] ?? ''),
-            projectKey: $cfg->tracker->projectKey,
+            projectKey: $cfg->requireTracker()->projectKey,
             status: self::statusOf($data),
         );
     }

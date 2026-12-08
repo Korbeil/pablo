@@ -61,7 +61,7 @@ models:
 pablo project:new
 </code></pre>
 
-<p>A short wizard: it detects the repository, asks for the issue tracker, and shows the project file before writing it:</p>
+<p>A short wizard: it detects the repository, asks for the issue tracker (<code>none</code> if the project has none: its tasks then start from a prompt), and shows the project file before writing it:</p>
 
 <pre><code class="language-text">--- YAML preview ---
 name: storefront
@@ -69,11 +69,11 @@ type: work
 repo:
   path: ~/Sites/storefront
   primary_branch: main
+  upstream: you/storefront
 issue_tracker:
   provider: github
   identity: you@example.com
   project_key: STOREFRONT
-  repo: you/storefront
 
 --------------------
 [y/N] Write this config to ~/.pablo/projects/? y

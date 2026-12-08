@@ -63,7 +63,7 @@ final class Github implements Provider
             key: (string) $data['number'],
             url: (string) $data['url'],
             title: (string) $data['title'],
-            projectKey: $cfg->tracker->projectKey,
+            projectKey: $cfg->requireTracker()->projectKey,
             status: self::STATUS[$data['state']] ?? $data['state'],
         );
     }

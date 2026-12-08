@@ -115,6 +115,49 @@ YAML;
         $this->assertSame(["error a.yaml: missing required key 'repo.path'"], $this->texts());
     }
 
+    public function testDeprecatedIssueRepoIsAWarning(): void
+    {
+        $this->write('a.yaml', str_replace("  project_key: WK\n", "  project_key: WK\n  repo: acme/up\n", self::project('a', $this->tmp.'/repo')));
+        $this->write('b.yaml', str_replace(
+            ["  project_key: WK\n", "  primary_branch: main\n"],
+            ["  project_key: WK\n  repo: acme/up\n", "  primary_branch: main\n  upstream: acme/up\n"],
+            self::project('b', $this->tmp.'/repo'),
+        ));
+
+        $this->assertSame([
+            'warning a.yaml: issue_tracker.repo deprecated: rename it repo.upstream',
+            'warning b.yaml: issue_tracker.repo deprecated, and ignored: repo.upstream is set',
+        ], $this->texts());
+    }
+
+    public function testAProjectWithoutTrackerWarnsAboutTheTrackerKeysItIgnores(): void
+    {
+        $this->write('a.yaml', str_replace('provider: github', 'provider: none', self::project('a', $this->tmp.'/repo', "confluence:\n  space: PIM\n")));
+        $this->write('b.yaml', <<<YAML
+            name: b
+            type: personal
+            repo:
+              path: {$this->tmp}/repo
+              primary_branch: main
+            issue_tracker:
+              provider: none
+
+            YAML);
+
+        $this->assertSame([
+            "warning a.yaml: issue_tracker.identity ignored: issue_tracker.provider is 'none'",
+            "warning a.yaml: issue_tracker.project_key ignored: issue_tracker.provider is 'none'",
+            "warning a.yaml: confluence.space ignored: issue_tracker.provider is 'none'",
+        ], $this->texts());
+    }
+
+    public function testAFailureSignalWithoutTrackerIsAnError(): void
+    {
+        $this->write('a.yaml', str_replace('provider: github', 'provider: none', self::project('a', $this->tmp.'/repo', "testing:\n  failure_signal: qa-failed\n")));
+
+        $this->assertContains("error a.yaml: testing.failure_signal needs an issue tracker (issue_tracker.provider is 'none')", $this->texts());
+    }
+
     public function testPathsAreChecked(): void
     {
         $this->write('gone.yaml', self::project('gone', $this->tmp.'/nowhere', "startup_script: {$this->tmp}/setup.sh\nworktrees_root: {$this->tmp}/missing/wt\n"));

@@ -21,6 +21,10 @@ final class RepoConfig
         // repo.forge: github | gitlab | gitea, null = detected from the origin remote
         // (Support\RepoSlug::ref()).
         public readonly ?string $forge = null,
+        // repo.upstream: the "owner/repo" slug pull requests (and GitHub,
+        // GitLab or Gitea issues) live on when it is not the origin's — a
+        // fork setup. null = the origin remote's path (Support\RepoSlug).
+        public readonly ?string $upstream = null,
     ) {
     }
 
@@ -41,6 +45,11 @@ final class RepoConfig
             $worktreesRoot = PabloPaths::pabloPath('worktrees').'/'.basename($path);
         }
         $startup = $project['startup_script'] ?? null;
+        // issue_tracker.repo is its former, deprecated name (ConfigValidator warns).
+        $upstream = ConfigValues::optional($project, 'repo.upstream');
+        if (null === $upstream || '' === $upstream) {
+            $upstream = ConfigValues::optional($project, 'issue_tracker.repo');
+        }
 
         return new self(
             path: $path,
@@ -49,6 +58,7 @@ final class RepoConfig
             primaryRemote: $primaryRemote,
             startupScript: $startup ? PabloPaths::expandTilde((string) $startup) : null,
             forge: null === $forge || '' === $forge ? null : (string) $forge,
+            upstream: null === $upstream || '' === $upstream ? null : (string) $upstream,
         );
     }
 }

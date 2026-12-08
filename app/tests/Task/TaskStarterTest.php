@@ -135,6 +135,39 @@ YAML,
         ));
     }
 
+    private function writeProjectWithoutTracker(string $name): void
+    {
+        file_put_contents($this->projectsDir.'/'.$name.'.yaml', \sprintf(
+            <<<'YAML'
+name: %s
+type: personal
+repo:
+  path: %s/repo
+  primary_branch: main
+worktrees_root: %s/wt
+issue_tracker:
+  provider: none
+YAML,
+            $name,
+            $this->tmp,
+            $this->tmp,
+        ));
+    }
+
+    /** Only projects without a tracker: no provider may ever be asked. */
+    private function starterWithoutTrackers(): void
+    {
+        unlink($this->projectsDir.'/wallet-kit.yaml');
+        $this->writeProjectWithoutTracker('side-kit');
+        $this->providers = new class implements ProviderRegistryInterface {
+            public function get(string $name): Provider
+            {
+                throw new \LogicException("no provider may be asked for a project without a tracker (asked: {$name})");
+            }
+        };
+        $this->starter = $this->makeStarter();
+    }
+
     private function makeStarter(): TaskStarter
     {
         $this->writeGlobalConfig(<<<'YAML'
@@ -244,5 +277,43 @@ YAML);
         $this->expectException(PabloError::class);
         $this->expectExceptionMessage('wallet-kit');
         $this->starter->start('do something', 'nope');
+    }
+
+    public function testPromptStartWithoutTrackerNamesTheBranchAfterTheSlugAlone(): void
+    {
+        $this->starterWithoutTrackers();
+
+        $result = $this->starter->start('fix callback verification quickly now', 'side-kit');
+
+        $this->assertSame('fix-callback-verification-quickly', $result->branch);
+        $this->assertNull($result->issueKey);
+    }
+
+    public function testIssueLikeKeyInAPromptWithoutTrackerStaysAPrompt(): void
+    {
+        $this->starterWithoutTrackers();
+
+        $result = $this->starter->start('look at ABC-12 again', 'side-kit');
+
+        $this->assertNull($result->issueKey);
+        $this->assertSame('look-at-abc-12', $result->branch);
+    }
+
+    public function testIssueUrlForAProjectWithoutTrackerIsRefused(): void
+    {
+        $this->starterWithoutTrackers();
+
+        $this->expectException(PabloError::class);
+        $this->expectExceptionMessage("project 'side-kit' has no issue tracker: start its task from a prompt");
+        $this->starter->start('https://github.com/acme/side-kit/issues/3', 'side-kit');
+    }
+
+    public function testIssueUrlSkipsProjectsWithoutTracker(): void
+    {
+        $this->starterWithoutTrackers();
+
+        $this->expectException(PabloError::class);
+        $this->expectExceptionMessage('no managed project matches this issue URL');
+        $this->starter->start('https://github.com/acme/side-kit/issues/3', null);
     }
 }

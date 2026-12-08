@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Pablo\Config;
 
+use Pablo\Support\PabloError;
+
 /**
  * A parsed project configuration (frozen: all properties are readonly),
  * grouped by YAML section; each group parses its own section (fromYaml()).
@@ -14,7 +16,8 @@ final class ProjectConfig
         public readonly string $name,
         public readonly string $type,
         public readonly RepoConfig $repo,
-        public readonly TrackerConfig $tracker,
+        // null: issue_tracker.provider is `none` (Config::NO_TRACKER).
+        public readonly ?TrackerConfig $tracker,
         public readonly SyncConfig $sync,
         public readonly StatePollingConfig $statePolling,
         public readonly string $defaultModel,
@@ -37,6 +40,15 @@ final class ProjectConfig
         public readonly array $agentModels = [],
         public readonly YoloConfig $yolo = new YoloConfig(),
     ) {
+    }
+
+    /**
+     * The project's tracker, for code only ever reached for a project that
+     * has one (a tracker provider's own methods): a PabloError otherwise.
+     */
+    public function requireTracker(): TrackerConfig
+    {
+        return $this->tracker ?? throw new PabloError("project '{$this->name}' has no issue tracker (issue_tracker.provider is '".Config::NO_TRACKER."')");
     }
 
     /** The model $agent (an agent label) runs on. */

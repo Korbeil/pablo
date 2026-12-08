@@ -45,7 +45,7 @@ final class Jira implements Provider
     private function issueFromRecord(array $data, ProjectConfig $cfg): Issue
     {
         $key = self::str($data['key'] ?? null);
-        $site = $cfg->tracker->site ?? 'jira';
+        $site = $cfg->requireTracker()->site ?? 'jira';
         $status = \is_array($data['status'] ?? null) ? ($data['status']['name'] ?? null) : null;
 
         return new Issue(
@@ -53,7 +53,7 @@ final class Jira implements Provider
             key: $key,
             url: "https://{$site}/browse/{$key}",
             title: self::str($data['summary'] ?? null),
-            projectKey: $cfg->tracker->projectKey,
+            projectKey: $cfg->requireTracker()->projectKey,
             status: \is_string($status) ? $status : null,
         );
     }
@@ -64,7 +64,7 @@ final class Jira implements Provider
             return null;
         }
         $key = $m[1];
-        if (explode('-', $key)[0] !== $cfg->tracker->projectKey) {
+        if (explode('-', $key)[0] !== $cfg->requireTracker()->projectKey) {
             return null;
         }
 
@@ -115,7 +115,7 @@ final class Jira implements Provider
             if (null !== $after) {
                 array_push($command, '--after', $after);
             }
-            $out = $this->runner->run(Twg::argv($command, $cfg->tracker->site), check: false, timeout: Twg::TIMEOUT_S);
+            $out = $this->runner->run(Twg::argv($command, $cfg->requireTracker()->site), check: false, timeout: Twg::TIMEOUT_S);
             $envelope = Twg::decode($out, $what);
             foreach (\is_array($envelope['data'] ?? null) ? $envelope['data'] : [] as $entry) {
                 if (\is_array($entry) && self::entersStatus($entry, $signal) && \is_string($entry['created'] ?? null)) {
@@ -152,7 +152,7 @@ final class Jira implements Provider
     /** @return list<string> */
     private static function getCommand(string $key, string $fields, ProjectConfig $cfg): array
     {
-        return Twg::argv(['jira', 'workitem', 'get', $key, '--fields', $fields], $cfg->tracker->site);
+        return Twg::argv(['jira', 'workitem', 'get', $key, '--fields', $fields], $cfg->requireTracker()->site);
     }
 
     /** @param array<mixed> $envelope */

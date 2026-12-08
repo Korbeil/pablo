@@ -2,6 +2,8 @@
 
 <p>PABLO talks to GitHub, GitLab, Gitea, Jira, Confluence and Linear <span class="exp">experimental</span> through each service's own command-line tool. No API keys, no tokens in the configuration: every tool handles its own login, and when one isn't ready PABLO shows that tool's own message.</p>
 
+<p>The issue tracker is optional: a project with <a href="page:configuration#without-an-issue-tracker"><code>issue_tracker.provider: none</code></a> needs only its forge's tool, and PABLO never calls a tracker for it.</p>
+
 <h2 id="forges">Forges: where pull requests live</h2>
 
 <p>A project's pull requests and CI live on its <b>forge</b>, GitHub or GitLab, whatever its issue tracker: a Jira-tracked repository on GitLab follows merge requests on GitLab. PABLO reads the forge from the repository's <code>origin</code> remote: <code>github.com</code> is GitHub; <code>gitlab.com</code>, or any host whose name contains <code>gitlab</code>, is GitLab. For a self-hosted GitLab under another name, set <a href="page:configuration#project-files"><code>repo.forge: gitlab</code></a>; the host still comes from the remote. PABLO's pages say “pull request” for both; on GitLab, it is a merge request, and its number the merge request's <code>!</code> number (IID).</p>

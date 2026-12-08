@@ -27,6 +27,9 @@ final class Config
 
     public const PROVIDERS = ['github', 'jira', 'linear', 'gitlab', 'gitea'];
 
+    /** issue_tracker.provider of a project without an issue tracker. */
+    public const NO_TRACKER = 'none';
+
     /** repo.forge values: where a project's pull/merge requests and CI live. */
     public const FORGES = ['github', 'gitlab', 'gitea'];
 
@@ -238,6 +241,12 @@ final class Config
         $sync = SyncConfig::fromYaml($data, $defaults);
         $statePolling = StatePollingConfig::fromYaml($data, $defaults);
         [$defaultModel, $agentModels] = $this->models($data, $defaults, $type, $file);
+        $testing = TestingConfig::fromYaml($data, $defaults);
+        if (null === $tracker && null !== $testing->failureSignal) {
+            // The QA signal is read through the tracker (a PR label on
+            // GitHub/GitLab/Gitea, an issue status on Jira/Linear).
+            throw new PabloError("{$file}: testing.failure_signal needs an issue tracker (issue_tracker.provider is '".self::NO_TRACKER."')");
+        }
 
         return new ProjectConfig(
             name: $projectName,
@@ -250,7 +259,7 @@ final class Config
             prDescriptionLocale: $this->prDescriptionLocale($data, $defaults),
             review: ReviewConfig::fromYaml($data, $defaults),
             ci: CiConfig::fromYaml($data, $defaults),
-            testing: TestingConfig::fromYaml($data, $defaults),
+            testing: $testing,
             mainUpdate: MainUpdateConfig::fromYaml($data, $defaults),
             hooks: HooksConfig::fromYaml($data, $defaults),
             branchPrefix: $this->branchPrefix($data, $defaults),

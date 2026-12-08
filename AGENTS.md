@@ -523,10 +523,15 @@ at launch; validated by the runtime's `modelError()`), `pr_description_locale`,
 `claude_code.*`, `dashboard_port`, `dashboard_trusted_hosts`,
 `dispatch.poll_concurrency`, `dispatch.tick_minutes`. Required per project: `name` (unique),
 `type` (`work`/`open-source`/`personal`), `repo.path`, `repo.primary_branch`,
-`issue_tracker.{provider,identity,project_key}` (providers:
-`github`/`gitlab`/`gitea`/`jira`/`linear`); optional: `repo.primary_remote` (`origin`),
+`issue_tracker.provider` (`github`/`gitlab`/`gitea`/`jira`/`linear`, or
+`none` = `Config::NO_TRACKER`: no tracker, `ProjectConfig::$tracker` is null —
+check it, or call `requireTracker()` where only a tracker's own code runs;
+prompt tasks only, branch = slug alone, `testing.failure_signal` refused at
+load) and, with a tracker, `issue_tracker.{identity,project_key}`; optional:
+`repo.primary_remote` (`origin`),
 `repo.forge` (`github`/`gitlab`/`gitea`, else detected from the origin remote),
-`worktrees_root`, `issue_tracker.{repo,site}`, `confluence.space`,
+`repo.upstream` (fork slug; `issue_tracker.repo` is its deprecated fallback),
+`worktrees_root`, `issue_tracker.site`, `confluence.space`,
 `testing.failure_signal`, `startup_script`, `models` (agent label => model).
 
 Every key, with its type and range, is listed once in

@@ -56,13 +56,14 @@ final class ProjectNewCommand extends Command
         // 3. Type
         $type = $this->askType();
 
-        // 4. Provider
+        // 4. Provider (`none`: a project without an issue tracker)
         $provider = $this->askProvider();
+        $hasTracker = Config::NO_TRACKER !== $provider;
 
         // 5. Provider-conditional fields
         $site = null;
         $confluenceSpace = null;
-        $issueRepo = null;
+        $upstream = null;
 
         if ('jira' === $provider) {
             $site = $this->askOptional('Jira site (e.g. acme.atlassian.net)', 'acme.atlassian.net');
@@ -87,30 +88,35 @@ final class ProjectNewCommand extends Command
         }
         $originSlug = null !== $remote ? self::slugOf($remote[1], $forge ?? $detectedForge ?? RepoRef::GITHUB) : null;
         if (\in_array($provider, ['github', 'gitea'], true)) {
-            $issueRepo = $this->askOptional('Issue repo (e.g. acme/upstream, optional)', $originSlug);
+            $upstream = $this->askOptional('Issue repo (e.g. acme/upstream, optional)', $originSlug);
         } elseif ('gitlab' === $provider) {
-            $issueRepo = $this->askOptional('Issue project (e.g. acme/platform/upstream, optional)', $originSlug);
+            $upstream = $this->askOptional('Issue project (e.g. acme/platform/upstream, optional)', $originSlug);
+        } elseif (!$hasTracker) {
+            $upstream = $this->askOptional('Upstream repo, where pull requests go (e.g. acme/upstream, optional)', $originSlug);
         }
 
         // 5b. Git sync remote (fork only: sync against the upstream remote)
-        // A fork is detected when the issue repo lives on a different slug
-        // than the checkout's origin (e.g. origin=me/lib, issues=acme/lib).
-        $isFork = null !== $issueRepo && null !== $originSlug && $issueRepo !== $originSlug;
+        // A fork is detected when the upstream lives on a different slug
+        // than the checkout's origin (e.g. origin=me/lib, upstream=acme/lib).
+        $isFork = null !== $upstream && null !== $originSlug && $upstream !== $originSlug;
         $primaryRemote = $isFork
             ? ($this->askOptional('Primary git remote for sync (e.g. "upstream" when origin is a fork, optional)', 'origin') ?? 'origin')
             : 'origin';
 
-        // 6. Project key
-        $projectKey = $this->askProjectKey(strtoupper($name), $provider);
-
-        // 7. Provider identity
-        $defaultEmail = $this->git->userEmail($repoPath) ?? '';
-        $identity = $this->askIdentity($defaultEmail);
+        // 6. Project key, 7. provider identity: tracker settings only.
+        $projectKey = null;
+        $identity = null;
+        if ($hasTracker) {
+            $projectKey = $this->askProjectKey(strtoupper($name), $provider);
+            $defaultEmail = $this->git->userEmail($repoPath) ?? '';
+            $identity = $this->askIdentity($defaultEmail);
+        }
 
         // 8. Testing flow
         $testingEnabled = $this->ask(new ConfirmationQuestion('[Y/n] Enable the QA/testing flow (needs-testing -> testing-failed)? ', true));
         $failureSignal = null;
-        if ($testingEnabled && $this->ask(new ConfirmationQuestion('[y/N] Add a failure signal (for needs-testing -> testing-failed detection)? ', false))) {
+        // The failure signal is read through the tracker: none without one.
+        if ($testingEnabled && $hasTracker && $this->ask(new ConfirmationQuestion('[y/N] Add a failure signal (for needs-testing -> testing-failed detection)? ', false))) {
             $hint = match ($provider) {
                 'github' => 'a GitHub label name',
                 'gitlab' => 'a GitLab label name, put on the merge request',
@@ -133,7 +139,7 @@ final class ProjectNewCommand extends Command
             'identity' => $identity,
             'project_key' => $projectKey,
             'site' => $site,
-            'issue_repo' => $issueRepo,
+            'upstream' => $upstream,
             'confluence_space' => $confluenceSpace,
             'testing_enabled' => (bool) $testingEnabled,
             'failure_signal' => $failureSignal,
@@ -197,7 +203,9 @@ final class ProjectNewCommand extends Command
     {
         $providers = [];
         foreach ($this->projectsLoader->loadProjects($dir) as $cfg) {
-            $providers[] = $cfg->tracker->provider;
+            if (null !== $cfg->tracker) {
+                $providers[] = $cfg->tracker->provider;
+            }
         }
 
         $unique = array_unique($providers);
@@ -265,8 +273,8 @@ final class ProjectNewCommand extends Command
 
     private function askProvider(): string
     {
-        $choices = Config::PROVIDERS;
-        $question = new ChoiceQuestion('Which issue tracker does your project use?', $choices, 'github');
+        $choices = [...Config::PROVIDERS, Config::NO_TRACKER];
+        $question = new ChoiceQuestion('Which issue tracker does your project use? (none: no issue tracker)', $choices, 'github');
         $question->setErrorMessage('Invalid provider %s');
 
         return (string) $this->ask($question);
@@ -335,7 +343,7 @@ final class ProjectNewCommand extends Command
     /**
      * The project file's content, keys in the order the YAML preview shows.
      *
-     * @param array{name: string, type: string, repo_path: string, primary_branch: ?string, primary_remote: string, provider: string, identity: string, project_key: string, site: ?string, issue_repo: ?string, confluence_space: ?string, testing_enabled: bool, failure_signal: ?string, branch_prefix: ?string, forge: ?string} $answers
+     * @param array{name: string, type: string, repo_path: string, primary_branch: ?string, primary_remote: string, provider: string, identity: ?string, project_key: ?string, site: ?string, upstream: ?string, confluence_space: ?string, testing_enabled: bool, failure_signal: ?string, branch_prefix: ?string, forge: ?string} $answers
      *
      * @return array<string, mixed>
      */
@@ -348,18 +356,20 @@ final class ProjectNewCommand extends Command
                 'path' => PabloPaths::contractTilde($answers['repo_path']),
                 'primary_branch' => $answers['primary_branch'] ?? 'main',
             ],
-            'issue_tracker' => [
-                'provider' => $answers['provider'],
-                'identity' => $answers['identity'],
-                'project_key' => $answers['project_key'],
-            ],
+            'issue_tracker' => ['provider' => $answers['provider']],
         ];
 
+        if (null !== $answers['identity']) {
+            $data['issue_tracker']['identity'] = $answers['identity'];
+        }
+        if (null !== $answers['project_key']) {
+            $data['issue_tracker']['project_key'] = $answers['project_key'];
+        }
         if (null !== $answers['site']) {
             $data['issue_tracker']['site'] = $answers['site'];
         }
-        if (null !== $answers['issue_repo']) {
-            $data['issue_tracker']['repo'] = $answers['issue_repo'];
+        if (null !== $answers['upstream']) {
+            $data['repo']['upstream'] = $answers['upstream'];
         }
         if (null !== $answers['confluence_space']) {
             $data['confluence'] = ['space' => $answers['confluence_space']];

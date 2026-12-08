@@ -40,7 +40,7 @@ final class Linear implements Provider
             return null;
         }
         $key = $m[1];
-        if (explode('-', $key)[0] !== $cfg->tracker->projectKey) {
+        if (explode('-', $key)[0] !== $cfg->requireTracker()->projectKey) {
             return null;
         }
 
@@ -65,7 +65,7 @@ final class Linear implements Provider
             key: (string) $data['identifier'],
             url: (string) ($data['url'] ?? ''),
             title: (string) $data['title'],
-            projectKey: $cfg->tracker->projectKey,
+            projectKey: $cfg->requireTracker()->projectKey,
             status: $data['state']['name'] ?? null,
         );
     }

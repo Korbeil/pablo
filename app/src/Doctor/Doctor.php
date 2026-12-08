@@ -55,16 +55,17 @@ final class Doctor
                 'gitea' => 'gt',
                 default => 'gh',
             }] = true;
-            if ('github' === $cfg->tracker->provider) {
-                $required['gh'] = true;
-            } elseif ('gitlab' === $cfg->tracker->provider) {
-                $required['glab'] = true;
-            } elseif ('gitea' === $cfg->tracker->provider) {
-                $required['gt'] = true;
-            } elseif ('jira' === $cfg->tracker->provider) {
-                $required['twg'] = true;
-            } elseif ('linear' === $cfg->tracker->provider) {
-                $required['linear'] = true;
+            // A project without a tracker needs no tracker CLI.
+            $trackerCli = match ($cfg->tracker?->provider) {
+                'github' => 'gh',
+                'gitlab' => 'glab',
+                'gitea' => 'gt',
+                'jira' => 'twg',
+                'linear' => 'linear',
+                default => null,
+            };
+            if (null !== $trackerCli) {
+                $required[$trackerCli] = true;
             }
         }
         // Only the selected ADE and runtime are required: nobody needs the CLI

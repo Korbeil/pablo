@@ -79,6 +79,17 @@ issue_tracker:
 
 YAML;
 
+    private const NO_TRACKER_PROJECT = <<<'YAML'
+name: mini
+type: personal
+repo:
+  path: ~/dev/mini
+  primary_branch: master
+issue_tracker:
+  provider: none
+
+YAML;
+
     private string $projectsDir;
 
     protected function setUp(): void
@@ -345,13 +356,13 @@ YAML;
     public function testSiteOptional(): void
     {
         $this->write('mini.yaml', self::MINIMAL_PROJECT);
-        $this->assertNull($this->loader()->loadProjects($this->projectsDir)['mini']->tracker->site);
+        $this->assertNull($this->loader()->loadProjects($this->projectsDir)['mini']->requireTracker()->site);
         $this->write('mini.yaml', str_replace(
             '  project_key: MI'."\n",
             "  project_key: MI\n  site: acme.atlassian.net\n",
             self::MINIMAL_PROJECT,
         ));
-        $this->assertSame('acme.atlassian.net', $this->loader()->loadProjects($this->projectsDir)['mini']->tracker->site);
+        $this->assertSame('acme.atlassian.net', $this->loader()->loadProjects($this->projectsDir)['mini']->requireTracker()->site);
     }
 
     public function testConfluenceSpaceOptional(): void
@@ -362,16 +373,47 @@ YAML;
         $this->assertSame('PIM', $this->loader()->loadProjects($this->projectsDir)['mini']->confluenceSpace);
     }
 
-    public function testIssueRepoOptional(): void
+    public function testUpstreamOptional(): void
     {
         $this->write('mini.yaml', self::MINIMAL_PROJECT);
-        $this->assertNull($this->loader()->loadProjects($this->projectsDir)['mini']->tracker->repo);
+        $this->assertNull($this->loader()->loadProjects($this->projectsDir)['mini']->repo->upstream);
         $this->write('mini.yaml', str_replace(
-            '  project_key: MI'."\n",
-            "  project_key: MI\n  repo: acme/upstream\n",
+            "  primary_branch: master\n",
+            "  primary_branch: master\n  upstream: acme/upstream\n",
             self::MINIMAL_PROJECT,
         ));
-        $this->assertSame('acme/upstream', $this->loader()->loadProjects($this->projectsDir)['mini']->tracker->repo);
+        $this->assertSame('acme/upstream', $this->loader()->loadProjects($this->projectsDir)['mini']->repo->upstream);
+    }
+
+    public function testDeprecatedIssueRepoIsTheUpstreamFallback(): void
+    {
+        $withIssueRepo = str_replace(
+            '  project_key: MI'."\n",
+            "  project_key: MI\n  repo: acme/old\n",
+            self::MINIMAL_PROJECT,
+        );
+        $this->write('mini.yaml', $withIssueRepo);
+        $this->assertSame('acme/old', $this->loader()->loadProjects($this->projectsDir)['mini']->repo->upstream);
+        $this->write('mini.yaml', str_replace("  primary_branch: master\n", "  primary_branch: master\n  upstream: acme/new\n", $withIssueRepo));
+        $this->assertSame('acme/new', $this->loader()->loadProjects($this->projectsDir)['mini']->repo->upstream, 'repo.upstream wins');
+    }
+
+    public function testProviderNoneLoadsWithoutTracker(): void
+    {
+        $this->write('mini.yaml', self::NO_TRACKER_PROJECT);
+        $cfg = $this->loader()->loadProjects($this->projectsDir)['mini'];
+        $this->assertNull($cfg->tracker);
+        $this->expectException(PabloError::class);
+        $this->expectExceptionMessage("project 'mini' has no issue tracker");
+        $cfg->requireTracker();
+    }
+
+    public function testProviderNoneRefusesAFailureSignal(): void
+    {
+        $this->write('mini.yaml', self::NO_TRACKER_PROJECT."testing:\n  failure_signal: qa-failed\n");
+        $loader = $this->loader();
+        $this->assertArrayNotHasKey('mini', $loader->loadProjects($this->projectsDir));
+        $this->assertStringContainsString("testing.failure_signal needs an issue tracker (issue_tracker.provider is 'none')", implode("\n", $loader->projectErrors($this->projectsDir)));
     }
 
     public function testStartupScriptOptional(): void

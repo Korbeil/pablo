@@ -63,7 +63,7 @@ final class Gitlab implements Provider
             key: (string) ($data['iid'] ?? $ref),
             url: (string) ($data['web_url'] ?? ''),
             title: (string) ($data['title'] ?? ''),
-            projectKey: $cfg->tracker->projectKey,
+            projectKey: $cfg->requireTracker()->projectKey,
             status: self::statusOf($data),
         );
     }

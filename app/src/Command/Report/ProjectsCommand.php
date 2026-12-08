@@ -43,8 +43,8 @@ final class ProjectsCommand extends Command
                 $list[] = [
                     'name' => $name,
                     'type' => $cfg->type,
-                    'provider' => $cfg->tracker->provider,
-                    'project_key' => $cfg->tracker->projectKey,
+                    'provider' => $cfg->tracker->provider ?? Config::NO_TRACKER,
+                    'project_key' => $cfg->tracker?->projectKey,
                     'repo_path' => $cfg->repo->path,
                     'primary_branch' => $cfg->repo->primaryBranch,
                     'worktrees_root' => $cfg->repo->worktreesRoot,
@@ -55,7 +55,7 @@ final class ProjectsCommand extends Command
             return self::SUCCESS;
         }
         foreach ($projects as $name => $cfg) {
-            $output->writeln("{$name}\t{$cfg->type}\t{$cfg->tracker->provider}\t{$cfg->repo->path}");
+            $output->writeln("{$name}\t{$cfg->type}\t".($cfg->tracker->provider ?? Config::NO_TRACKER)."\t{$cfg->repo->path}");
         }
 
         return self::SUCCESS;

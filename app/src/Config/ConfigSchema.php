@@ -295,10 +295,11 @@ final class ConfigSchema
                 'primary_branch' => self::leaf(self::text(...)),
                 'primary_remote' => self::leaf(self::text(...)),
                 'forge' => self::leaf(self::enum(Config::FORGES)),
+                'upstream' => self::leaf(self::text(...)),
             ]),
             'worktrees_root' => self::leaf(self::text(...)),
             'issue_tracker' => SchemaKey::map([
-                'provider' => self::leaf(self::enum(Config::PROVIDERS)),
+                'provider' => self::leaf(self::enum([...Config::PROVIDERS, Config::NO_TRACKER])),
                 'identity' => self::leaf(self::text(...)),
                 'project_key' => self::leaf(self::text(...)),
                 'repo' => self::leaf(self::text(...)),

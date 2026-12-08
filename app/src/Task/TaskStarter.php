@@ -65,6 +65,9 @@ final class TaskStarter
         $projects = $this->projects();
 
         if (str_starts_with($text, 'http://') || str_starts_with($text, 'https://')) {
+            if (null !== $project && isset($projects[$project]) && null === $projects[$project]->tracker) {
+                throw new PabloError("project '{$project}' has no issue tracker: start its task from a prompt, not an issue URL");
+            }
             $matched = $this->matchIssueUrl($text, $projects, $project);
             if (null === $matched) {
                 throw new PabloError("no managed project matches this issue URL: {$text} — check the issue_tracker config of your projects");
@@ -93,7 +96,7 @@ final class TaskStarter
         // keeps the slug convention), falling back to the raw prompt when the
         // summarizer fails.
         $summary = $this->summarizer->summarize($cfg->repo->path, $text);
-        $base = $this->prefixed($cfg, $this->naming->slugBranch($cfg->tracker->projectKey, $summary ?? $text));
+        $base = $this->prefixed($cfg, $this->naming->slugBranch($cfg->tracker?->projectKey, $summary ?? $text));
         $branch = $this->naming->dedupe($base, $this->git->allBranchNames($cfg->repo->path));
         $task = $this->createTask($cfg, $branch, null, $text, $summary, $yolo);
         $this->agents->setWorktreeDisplayName($task->worktreePath, $branch);
@@ -108,6 +111,9 @@ final class TaskStarter
     {
         $candidates = null !== $project && isset($projects[$project]) ? [$projects[$project]] : array_values($projects);
         foreach ($candidates as $cfg) {
+            if (null === $cfg->tracker) {
+                continue;
+            }
             $provider = $this->providers->get($cfg->tracker->provider);
             $ref = $provider->matchUrl($url, $cfg);
             if (null !== $ref) {
@@ -130,7 +136,7 @@ final class TaskStarter
         foreach ($matches as $m) {
             $prefix = strtoupper($m[1]);
             foreach ($candidates as $cfg) {
-                if (!\in_array($cfg->tracker->provider, ['jira', 'linear'], true)) {
+                if (null === $cfg->tracker || !\in_array($cfg->tracker->provider, ['jira', 'linear'], true)) {
                     continue;
                 }
                 if (strtoupper($cfg->tracker->projectKey) === $prefix) {
@@ -145,8 +151,9 @@ final class TaskStarter
     private function branchBase(ProjectConfig $cfg, Issue $issue): string
     {
         // GitHub, GitLab and Gitea issues are bare numbers: prefixed with the project key.
-        $base = \in_array($cfg->tracker->provider, ['github', 'gitlab', 'gitea'], true)
-            ? $this->naming->branchName($cfg->tracker->projectKey, $issue->key)
+        $tracker = $cfg->requireTracker();
+        $base = \in_array($tracker->provider, ['github', 'gitlab', 'gitea'], true)
+            ? $this->naming->branchName($tracker->projectKey, $issue->key)
             : strtolower($issue->key);
 
         return $this->prefixed($cfg, $base);
@@ -208,7 +215,7 @@ final class TaskStarter
         $base = $this->branchBase($cfg, $issue);
         $branch = $this->naming->dedupe($base, $this->git->allBranchNames($cfg->repo->path));
         $task = $this->createTask($cfg, $branch, $issue, null, null, $yolo);
-        $ghIssue = 'github' === $cfg->tracker->provider ? $issue->key : null;
+        $ghIssue = 'github' === $cfg->tracker?->provider ? $issue->key : null;
         $this->agents->setWorktreeDisplayName($task->worktreePath, $issue->key, $ghIssue);
 
         return new StartResult(

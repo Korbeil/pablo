@@ -175,7 +175,7 @@ final class LaunchContext
     private function jiraIssue(string $key, ProjectConfig $cfg): string
     {
         $what = "twg jira workitem get {$key}";
-        $out = $this->runner->run(Twg::argv(['jira', 'workitem', 'get', $key, '--fields', 'summary,status,issuetype,priority,labels,description', '--comments'], $cfg->tracker->site), false, self::TIMEOUT);
+        $out = $this->runner->run(Twg::argv(['jira', 'workitem', 'get', $key, '--fields', 'summary,status,issuetype,priority,labels,description', '--comments'], $cfg->tracker?->site), false, self::TIMEOUT);
         $fields = Twg::first(Twg::decode($out, $what), $what);
         $comments = [];
         foreach (self::listOf($fields['comments'] ?? null) as $c) {
