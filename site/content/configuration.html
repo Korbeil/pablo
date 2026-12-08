@@ -9,7 +9,7 @@
 <pre><code class="language-bash">pablo project:new
 </code></pre>
 
-<p>It asks for the repository path, a name, the type (<code>work</code>, <code>open-source</code> or <code>personal</code>, used to filter tasks and pick models), the issue tracker and its details, whether you have a QA step, and an optional branch prefix. It shows the YAML and writes it to <code>~/.pablo/projects/</code> once you confirm. When the repository's <code>origin</code> is on a host that doesn't say whether it's GitHub or GitLab, it also asks where the pull requests live (<code>repo.forge</code>). Or write the file by hand; the smallest useful one, for GitHub:</p>
+<p>It asks for the repository path, a name, the type (<code>work</code>, <code>open-source</code> or <code>personal</code>, used to filter tasks and pick models), the issue tracker and its details (or <code>none</code>, for a project without one), whether you have a QA step, and an optional branch prefix. It shows the YAML and writes it to <code>~/.pablo/projects/</code> once you confirm. When the repository's <code>origin</code> is on a host that doesn't say whether it's GitHub or GitLab, it also asks where the pull requests live (<code>repo.forge</code>). Or write the file by hand; the smallest useful one, for GitHub:</p>
 
 <pre><code class="language-yaml"># ~/.pablo/projects/wallet-kit.yaml
 name: wallet-kit
@@ -70,6 +70,18 @@ testing:
   failure_signal: "A FIX"      # the Jira status QA moves the issue to when it fails
 ci:
   ignore_checks: ["approval"]  # manual deploy gates that never finish
+</code></pre>
+
+<p>A project with no issue tracker says so with <code>provider: none</code>, and needs nothing else in that section. Its tasks are started from a prompt only (an issue URL aimed at it is refused), its branches are named after the prompt alone, and it has no QA failure signal (see <a href="#without-an-issue-tracker">Without an issue tracker</a>):</p>
+
+<pre><code class="language-yaml"># ~/.pablo/projects/side-kit.yaml
+name: side-kit
+type: personal
+repo:
+  path: ~/dev/side-kit
+  primary_branch: main
+issue_tracker:
+  provider: none
 </code></pre>
 
 <p>Check it with <code>pablo project:list</code> and <code>pablo system:doctor</code> (which now also checks the tracker's command-line tool). An invalid project file never takes the others down: PABLO skips it and says so everywhere. <code>project:list</code> and <code>task:list</code> print a warning, the doctor reports it as a ❌, the dashboard shows a banner, and the background job logs it on every run. A command that names that project (<code>pablo sync:run wallet-kit</code>, <code>task:start --project wallet-kit</code>) fails with the file's own error. Two files with the same <code>name</code> are both skipped until you rename one. With <b>Orca</b>, register the repository once with <code>orca repo add ~/dev/wallet-kit</code>; with <b>OpenChamber</b> there's nothing to do. Skip it with Orca and agents still run, headless. Both examples are in the repository: <a href="repo:examples/acme-pim.yaml"><code>examples/acme-pim.yaml</code></a> and <a href="repo:examples/config.yaml"><code>examples/config.yaml</code></a>.</p>
@@ -229,20 +241,25 @@ repo:
                               # a host containing "gitlab" → gitlab, one
                               # containing "gitea" → gitea); set it for a
                               # self-hosted GitLab or Gitea under any other name
+  upstream: acme/upstream     # optional: where pull requests (and GitHub, GitLab or
+                              # Gitea issues) live, when you work on a fork. Default:
+                              # the origin remote's path (on GitLab, the full path:
+                              # acme/platform/upstream)
 
 worktrees_root: ~/dev/wallet-kit-worktrees
                               # optional, default ~/.pablo/worktrees/&lt;repo folder name&gt;/
 
 issue_tracker:
-  provider: github            # required: github | gitlab | gitea | jira | linear
+  provider: github            # required: github | gitlab | gitea | jira | linear,
+                              # or none for a project without an issue tracker
+                              # (then the keys below are not needed)
   identity: your-login        # required: whose issues are "assigned to me"
                               # (informational for Jira, which uses your twg login)
   project_key: WK             # required. Jira/Linear: the issue key prefix.
                               # GitHub/GitLab/Gitea: the branch prefix (no keys there)
   site: acme.atlassian.net    # Jira only, optional: the Atlassian site for links
-  repo: acme/upstream         # GitHub/GitLab/Gitea, optional: where issues and pull
-                              # requests live, when you work on a fork (on
-                              # GitLab, the full path: acme/platform/upstream)
+  # repo: acme/upstream       # deprecated: the former name of repo.upstream, still
+                              # read when repo.upstream is unset
 
 confluence:
   space: PIM                  # Jira only, optional: where agents look for docs
@@ -262,6 +279,7 @@ testing:
   failure_signal: qa-failed   # GitHub/GitLab/Gitea: a label on the pull (merge) request.
                               # Jira/Linear: an issue status.
                               # Without it, testing-failed never triggers by itself.
+                              # Refused with issue_tracker.provider: none.
 review:
   bot_whitelist: ["copilot-pull-request-reviewer"]   # GitHub Copilot's reviews
                               # (on GitLab: the bot's username)
@@ -281,6 +299,20 @@ branch_prefix: pablo/
 
 <p>In <code>repo.path</code>, <code>worktrees_root</code> and <code>startup_script</code>, a leading <code>~/</code> (or a bare <code>~</code>) is your home directory, read from <code>HOME</code>; PABLO stops with an error if <code>HOME</code> isn't set. <code>~user/</code> is not expanded: write that path in full.</p>
 
+<h3 id="without-an-issue-tracker">Without an issue tracker</h3>
+
+<p>With <code>issue_tracker.provider: none</code>, the project has no tracker, and PABLO never calls one for it:</p>
+
+<ul>
+  <li>Tasks start from a prompt only: <code>pablo task:start --project side-kit "fix the login timeout"</code>. An issue URL with <code>--project side-kit</code> is refused, and one without <code>--project</code> never matches the project. A key such as <code>ABC-12</code> in the prompt is just text.</li>
+  <li>Branches are the prompt's slug alone, behind <code>branch_prefix</code> when set: <code>fix-login-timeout</code> (see <a href="#branch-names">Branch names</a>).</li>
+  <li>There is no QA failure signal: <code>testing.failure_signal</code> is an error in such a project, which is then skipped until you remove it. The testing step itself stays (<code>testing.enabled</code>): a task still goes through <code>needs-testing</code>, and you can still move it to <code>testing-failed</code> yourself with <code>pablo task:state testing-failed</code>.</li>
+  <li>The doctor requires no tracker CLI for it, the agents learn no tracker for it, and its tasks show no tracker status.</li>
+  <li><code>identity</code>, <code>project_key</code>, <code>site</code> and <code>confluence.space</code> are ignored; <code>pablo system:config:validate</code> warns about them.</li>
+</ul>
+
+<p>A project that drops its tracker keeps its existing tasks: one started from an issue keeps the issue's key and title and its last known tracker status, which is no longer refreshed.</p>
+
 <h3 id="ci-ignore-checks"><code>ci.ignore_checks</code></h3>
 
 <p>A list of words. Any check whose name, workflow or context (on GitLab, any job whose name) <em>contains</em> one of them is left out when PABLO decides whether CI is red or green. Use it for checks that never finish on their own, such as CircleCI manual approval gates, which stay pending (or “action required”) forever and would otherwise keep the task in <code>draft</code>. It's deliberately simple: a substring match.</p>
@@ -299,7 +331,7 @@ branch_prefix: pablo/
 <ul>
   <li><b>Jira and Linear</b>: the issue's key, so <code>PIM-123</code> becomes <code>pim-123</code>.</li>
   <li><b>GitHub, GitLab and Gitea</b>: the project's <code>issue_tracker.project_key</code> and the issue number: <code>project_key: WK</code> and issue #45 give <code>wk-45</code>.</li>
-  <li><b>Prompt tasks</b>: the project key and a short slug of the prompt, such as <code>wk-fix-callback-verification</code>. If the prompt mentions a Jira or Linear key from one of your projects, that issue's name is used instead.</li>
+  <li><b>Prompt tasks</b>: the project key and a short slug of the prompt, such as <code>wk-fix-callback-verification</code>. If the prompt mentions a Jira or Linear key from one of your projects, that issue's name is used instead. In a project <a href="#without-an-issue-tracker">without an issue tracker</a>, which has no key, the slug alone: <code>fix-callback-verification</code>.</li>
   <li>No title is added: the name is only those parts.</li>
   <li><b>Duplicates</b>: if the name is already taken, PABLO tries <code>-2</code>, <code>-3</code>, … until one is free. It never reuses or overwrites a branch.</li>
 </ul>
@@ -324,8 +356,10 @@ branch_prefix: pablo/
 <dl>
   <dt>Unknown keys: a warning</dt>
   <dd>A key PABLO doesn't know, usually a typo, is ignored, so the value you meant isn't applied: with <code>ci.ignore_check</code>, the global <code>ci.ignore_checks</code> applies instead. The warning suggests the closest known key, or says where a key belongs when you put a global-only key (<code>agent_backend</code>) in a project file, or a project key (<code>repo</code>) in <code>config.yaml</code>. It's never an error, so a file written for a newer PABLO still loads.</dd>
+  <dt>Deprecated and ignored keys: a warning</dt>
+  <dd><code>issue_tracker.repo</code> is the former name of <code>repo.upstream</code>: still read, with a warning asking to rename it (and ignored when <code>repo.upstream</code> is set). In a project with <code>issue_tracker.provider: none</code>, the tracker keys it sets for nothing (<code>identity</code>, <code>project_key</code>, <code>site</code>, <code>confluence.space</code>) are reported too.</dd>
   <dt>Invalid values: an error</dt>
-  <dd>Intervals (<code>*.interval_minutes</code>, <code>prune.keep_days</code>) must be whole numbers, at least 1, <code>dispatch.poll_concurrency</code> one from 1 to 8, and <code>dispatch.tick_minutes</code> a number of minutes dividing an hour; booleans (<code>sync.auto_apply</code>, <code>testing.enabled</code>, …) must be <code>true</code> or <code>false</code>; lists (<code>ci.ignore_checks</code>, <code>review.bot_whitelist</code>, <code>hooks.states</code>, <code>dashboard_trusted_hosts</code>) must be lists, even of one item (<code>[approval]</code>); <code>sync.strategy</code>, <code>type</code> and <code>issue_tracker.provider</code> must be one of their values; a section (<code>sync</code>, <code>repo</code>, …) must be a mapping; <code>dashboard_port</code> must be a port. A key left empty (<code>branch_prefix:</code>) counts as unset.</dd>
+  <dd>Intervals (<code>*.interval_minutes</code>, <code>prune.keep_days</code>) must be whole numbers, at least 1, <code>dispatch.poll_concurrency</code> one from 1 to 8, and <code>dispatch.tick_minutes</code> a number of minutes dividing an hour; booleans (<code>sync.auto_apply</code>, <code>testing.enabled</code>, …) must be <code>true</code> or <code>false</code>; lists (<code>ci.ignore_checks</code>, <code>review.bot_whitelist</code>, <code>hooks.states</code>, <code>dashboard_trusted_hosts</code>) must be lists, even of one item (<code>[approval]</code>); <code>sync.strategy</code>, <code>type</code> and <code>issue_tracker.provider</code> must be one of their values (<code>none</code> included); a project with <code>provider: none</code> may not set <code>testing.failure_signal</code>; a section (<code>sync</code>, <code>repo</code>, …) must be a mapping; <code>dashboard_port</code> must be a port. A key left empty (<code>branch_prefix:</code>) counts as unset.</dd>
   <dt>Paths: an error, only here</dt>
   <dd><code>repo.path</code> must be a git checkout, an absolute <code>startup_script</code> must exist (a relative one runs from the task's worktree and isn't checked), and the parent of a <code>worktrees_root</code> you set must exist (the directory itself is created with the first worktree).</dd>
 </dl>

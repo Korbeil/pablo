@@ -122,8 +122,8 @@ final class RepoSlugTest extends TestCase
         return (new RepoSlug($git))->ref(new ProjectConfig(
             name: 'p',
             type: 'work',
-            repo: new RepoConfig(path: '/tmp/p', primaryBranch: 'main', worktreesRoot: '/tmp/wt', forge: $forge),
-            tracker: new TrackerConfig(provider: 'jira', identity: 'me', projectKey: 'P', repo: $upstream),
+            repo: new RepoConfig(path: '/tmp/p', primaryBranch: 'main', worktreesRoot: '/tmp/wt', forge: $forge, upstream: $upstream),
+            tracker: new TrackerConfig(provider: 'jira', identity: 'me', projectKey: 'P'),
             sync: new SyncConfig(strategy: 'rebase', autoApply: false, intervalMinutes: 30),
             statePolling: new StatePollingConfig(10),
             defaultModel: 'm',

@@ -216,6 +216,11 @@ final class Listing
         if (null === $task->issue) {
             return 'N/A';
         }
+        if (null === $cfg->tracker) {
+            // An issue's task in a project that has since dropped its
+            // tracker: its last known status, nothing left to ask.
+            return $task->displayCache->trackerStatus ?? 'N/A';
+        }
         if (!$live && null !== $task->displayCache->trackerStatus) {
             return $task->displayCache->trackerStatus;
         }
@@ -435,6 +440,9 @@ final class Listing
                 continue;
             }
             $cfg = $projects[$task->project];
+            if (null === $cfg->tracker) {
+                continue;
+            }
             $byProvider[$cfg->tracker->provider][$issue->key] = $cfg;
         }
 
@@ -487,7 +495,8 @@ final class Listing
 
     private function taskRow(Task $task, ProjectConfig $cfg, AgentLauncherInterface $agents, TaskPrefetch $prefetch, bool $fetchLive): TaskRow
     {
-        $tracker = $this->remoteStatusCell($task, $cfg, $fetchLive, $prefetch->trackerStatusesFor($cfg->tracker->provider));
+        $statuses = null !== $cfg->tracker ? $prefetch->trackerStatusesFor($cfg->tracker->provider) : null;
+        $tracker = $this->remoteStatusCell($task, $cfg, $fetchLive, $statuses);
         $repo = $this->repoSlug->ref($cfg);
         $pr = $this->prCell($task, $cfg, $fetchLive, $prefetch->prsFor($repo->slug));
         $cell = $this->agentCells($task, $fetchLive, $agents, $prefetch->sessionsFor($task));

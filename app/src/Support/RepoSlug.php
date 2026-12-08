@@ -13,7 +13,7 @@ use Pablo\Provider\Git\GitRepoInterface;
  * (GitHub, GitLab or Gitea) and host a project's pull requests live on, and
  * the repository's slug there — "owner/repo" or "group/subgroup/project".
  *
- * The slug is the configured upstream (issue_tracker.repo) when set, else
+ * The slug is the configured upstream (repo.upstream) when set, else
  * the origin remote's path. The forge is repo.forge when set, else told by
  * the origin's host (RepoRef::forgeOfHost()); a project with an upstream and
  * no origin stays on GitHub, as before GitLab support. Needs git (origin
@@ -32,7 +32,7 @@ final class RepoSlug
 
     public function ref(ProjectConfig $cfg): RepoRef
     {
-        $configured = $cfg->tracker->repo;
+        $configured = $cfg->repo->upstream;
         $url = $this->git->originUrl($cfg->repo->path);
         $remote = null === $url ? null : RepoRef::parseRemote($url);
         if (null === $remote) {

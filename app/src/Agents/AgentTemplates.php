@@ -106,7 +106,7 @@ final class AgentTemplates
         $providers = [];
         foreach (glob(rtrim($projectsDir, '/').'/*.yaml') ?: [] as $path) {
             $data = $this->config->loadYaml($path);
-            if (isset($data['issue_tracker']['provider'])) {
+            if (isset($data['issue_tracker']['provider']) && Config::NO_TRACKER !== $data['issue_tracker']['provider']) {
                 $providers[] = $data['issue_tracker']['provider'];
             }
         }

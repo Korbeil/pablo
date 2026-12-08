@@ -87,6 +87,7 @@ final class ConfigValidator
                 continue;
             }
             $byName[$project->name][] = $path;
+            $issues = [...$issues, ...$this->trackerIssues($project, $data, $path, $label)];
             $issues = [...$issues, ...$this->pathIssues($project, $data, $path, $label)];
         }
         foreach ($byName as $name => $named) {
@@ -125,6 +126,38 @@ final class ConfigValidator
         }
 
         return $data;
+    }
+
+    /**
+     * Warnings on issue_tracker.*: its deprecated repo key, and the keys a
+     * project without a tracker (`provider: none`) sets for nothing.
+     *
+     * @param array<mixed> $data the file as written
+     *
+     * @return list<ConfigIssue>
+     */
+    private function trackerIssues(ProjectConfig $project, array $data, string $path, string $label): array
+    {
+        $issues = [];
+        $section = \is_array($data['issue_tracker'] ?? null) ? $data['issue_tracker'] : [];
+        if (\array_key_exists('repo', $section)) {
+            $issues[] = ConfigIssue::warning($path, $label, 'issue_tracker.repo', \array_key_exists('upstream', \is_array($data['repo'] ?? null) ? $data['repo'] : [])
+                ? 'deprecated, and ignored: repo.upstream is set'
+                : 'deprecated: rename it repo.upstream');
+        }
+        if (null !== $project->tracker) {
+            return $issues;
+        }
+        foreach (['identity', 'project_key', 'site'] as $key) {
+            if (\array_key_exists($key, $section)) {
+                $issues[] = ConfigIssue::warning($path, $label, "issue_tracker.{$key}", "ignored: issue_tracker.provider is '".Config::NO_TRACKER."'");
+            }
+        }
+        if (null !== $project->confluenceSpace) {
+            $issues[] = ConfigIssue::warning($path, $label, 'confluence.space', "ignored: issue_tracker.provider is '".Config::NO_TRACKER."'");
+        }
+
+        return $issues;
     }
 
     /**

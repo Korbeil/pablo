@@ -707,6 +707,32 @@ final class PollerTest extends TestCase
         $this->assertSame('QA Approved', $this->taskOrFail($store)->displayCache->trackerStatus);
     }
 
+    public function testPollAsksNoTrackerForAProjectWithoutOne(): void
+    {
+        // An issue's task whose project has since dropped its tracker keeps
+        // its last known status.
+        $e = $this->newEnv();
+        $base = $this->cfg($e['tmp']);
+        $cfg = new ProjectConfig(
+            name: $base->name,
+            type: $base->type,
+            repo: $base->repo,
+            tracker: null,
+            sync: $base->sync,
+            statePolling: $base->statePolling,
+            defaultModel: $base->defaultModel,
+            prDescriptionLocale: 'en',
+        );
+        $store = new Store($e['tmp'].'/state');
+        $task = $this->task($e['tmp']);
+        $this->assertNotNull($task->issue);
+        $task->displayCache = new DisplayCache(trackerStatus: 'In Progress');
+        $store->save($task);
+        $this->provider->issueStatus = 'Done';
+        $this->poll($cfg, $store);
+        $this->assertSame('In Progress', $this->taskOrFail($store)->displayCache->trackerStatus);
+    }
+
     public function testPollDisplayCacheSurvivesClosedTask(): void
     {
         $e = $this->newEnv();

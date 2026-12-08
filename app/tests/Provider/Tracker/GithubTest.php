@@ -81,12 +81,12 @@ final class GithubTest extends TestCase
                 path: $this->tmp,
                 primaryBranch: 'main',
                 worktreesRoot: $this->tmp.'/wt',
+                upstream: $issueRepo,
             ),
             tracker: new TrackerConfig(
                 provider: 'github',
                 identity: 'octocat',
                 projectKey: 'WK',
-                repo: $issueRepo,
             ),
             sync: new SyncConfig(
                 strategy: 'rebase',

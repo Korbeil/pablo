@@ -117,12 +117,12 @@ YAML;
         $this->assertSame('work', $cfg->type);
         $this->assertSame('/home/me/dev/my-project', $cfg->repo->path);
         $this->assertSame('main', $cfg->repo->primaryBranch);
-        $this->assertSame('jira', $cfg->tracker->provider);
-        $this->assertSame('acme.atlassian.net', $cfg->tracker->site);
+        $this->assertSame('jira', $cfg->requireTracker()->provider);
+        $this->assertSame('acme.atlassian.net', $cfg->requireTracker()->site);
         $this->assertNull($cfg->confluenceSpace);
-        $this->assertSame('MY-PROJECT', $cfg->tracker->projectKey);
-        $this->assertSame('git@example.com', $cfg->tracker->identity);
-        $this->assertNull($cfg->tracker->repo);
+        $this->assertSame('MY-PROJECT', $cfg->requireTracker()->projectKey);
+        $this->assertSame('git@example.com', $cfg->requireTracker()->identity);
+        $this->assertNull($cfg->repo->upstream);
         $this->assertNull($cfg->testing->failureSignal);
     }
 
@@ -153,10 +153,10 @@ YAML;
         $cfg = $this->loader()->loadProjects($this->projectsDir)['payment-kit'];
         $this->assertSame('payment-kit', $cfg->name);
         $this->assertSame('open-source', $cfg->type);
-        $this->assertSame('github', $cfg->tracker->provider);
-        $this->assertSame('PAYMENT-KIT', $cfg->tracker->projectKey);
-        $this->assertSame('stripe/payment-kit', $cfg->tracker->repo);
-        $this->assertSame('git@example.com', $cfg->tracker->identity);
+        $this->assertSame('github', $cfg->requireTracker()->provider);
+        $this->assertSame('PAYMENT-KIT', $cfg->requireTracker()->projectKey);
+        $this->assertSame('stripe/payment-kit', $cfg->repo->upstream);
+        $this->assertSame('git@example.com', $cfg->requireTracker()->identity);
     }
 
     public function testHappyPathLinear(): void
@@ -184,10 +184,44 @@ YAML;
         $cfg = $this->loader()->loadProjects($this->projectsDir)['my-app'];
         $this->assertSame('my-app', $cfg->name);
         $this->assertSame('personal', $cfg->type);
-        $this->assertSame('linear', $cfg->tracker->provider);
-        $this->assertSame('PROJ', $cfg->tracker->projectKey);
-        $this->assertSame('user@linear.app', $cfg->tracker->identity);
-        $this->assertNull($cfg->tracker->site);
+        $this->assertSame('linear', $cfg->requireTracker()->provider);
+        $this->assertSame('PROJ', $cfg->requireTracker()->projectKey);
+        $this->assertSame('user@linear.app', $cfg->requireTracker()->identity);
+        $this->assertNull($cfg->requireTracker()->site);
+    }
+
+    public function testProjectWithoutIssueTracker(): void
+    {
+        $this->git->originUrl = static fn (string $repo) => 'git@github.com:me/side-kit.git';
+        [$command, $fake] = $this->wiredCommand();
+        $tester = new CommandTester($command);
+
+        $tester->setInputs([
+            '/home/me/dev/side-kit',
+            '', // project name (default: side-kit)
+            '2', // type: personal
+            '5', // provider: none — no key, identity nor failure signal question
+            'acme/side-kit', // upstream repo
+            '', // primary git remote (fork: default origin)
+            '', // enable testing flow? (default: yes)
+            '', // branch prefix (empty = skip)
+            'y', // confirm write
+        ]);
+        $tester->execute([]);
+
+        $this->assertSame(0, $tester->getStatusCode());
+        $cfg = $this->loader()->loadProjects($this->projectsDir)['side-kit'];
+        $this->assertNull($cfg->tracker);
+        $this->assertSame('acme/side-kit', $cfg->repo->upstream);
+        $this->assertTrue($cfg->testing->enabled);
+        $this->assertNull($cfg->testing->failureSignal);
+        $this->assertSame(0, $fake->runs, 'no tracker adds no provider: nothing to re-generate');
+
+        $yaml = file_get_contents($this->projectsDir.'/side-kit.yaml');
+        $this->assertIsString($yaml);
+        $this->assertStringContainsString("issue_tracker:\n  provider: none\n", $yaml);
+        $this->assertStringNotContainsString('identity', $yaml);
+        $this->assertStringNotContainsString('project_key', $yaml);
     }
 
     public function testWithFailureSignal(): void

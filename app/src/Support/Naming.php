@@ -21,13 +21,14 @@ final class Naming
 
     /**
      * Branch name for a prompt-started task: key + short slug of the AI
-     * summary (or of the raw prompt when it failed).
+     * summary (or of the raw prompt when it failed). A project without an
+     * issue tracker has no key ($projectKey null): the slug alone.
      *
      * Uses iconv ASCII//TRANSLIT (ext-intl is not installed). Only divergence
      * from the Python NFKD-drop reference is 'ß' -> "ss" (iconv) instead of
      * the mangled NFKD drop; iconv's output is the correct one.
      */
-    public function slugBranch(string $projectKey, string $prompt): string
+    public function slugBranch(?string $projectKey, string $prompt): string
     {
         $normalized = iconv('UTF-8', 'ASCII//TRANSLIT', $prompt);
         if (false === $normalized) {
@@ -37,7 +38,7 @@ final class Naming
         $words = preg_split('/[^a-z0-9]+/', $normalized, -1, \PREG_SPLIT_NO_EMPTY) ?: [];
         $slug = implode('-', \array_slice($words, 0, self::SLUG_MAX_WORDS)) ?: 'task';
 
-        return strtolower($projectKey).'-'.$slug;
+        return null === $projectKey || '' === $projectKey ? $slug : strtolower($projectKey).'-'.$slug;
     }
 
     /**

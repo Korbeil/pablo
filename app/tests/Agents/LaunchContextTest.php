@@ -242,12 +242,12 @@ final class LaunchContextTest extends TestCase
                 path: '/nonexistent',
                 primaryBranch: 'main',
                 worktreesRoot: '/nonexistent/wt',
+                upstream: 'acme/wallet-kit',
             ),
             tracker: new TrackerConfig(
                 provider: 'github',
                 identity: 'octocat',
                 projectKey: 'WK',
-                repo: 'acme/wallet-kit',
             ),
             sync: new SyncConfig(
                 strategy: 'rebase',

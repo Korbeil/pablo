@@ -105,7 +105,7 @@ YAML;
                 worktreesRoot: self::TMP.'/wt/'.$name,
                 forge: $forge,
             ),
-            tracker: new TrackerConfig(
+            tracker: 'none' === $provider ? null : new TrackerConfig(
                 provider: $provider,
                 identity: 'octocat',
                 projectKey: 'PR',
@@ -156,6 +156,12 @@ YAML;
     {
         $projects = ['a' => $this->makeCfg('a', 'github')];
         $this->assertSame(['gh', 'opencode', 'orca'], $this->doctor()->requiredClis($projects));
+    }
+
+    public function testAProjectWithoutTrackerNeedsOnlyItsForgeCli(): void
+    {
+        $projects = ['a' => $this->makeCfg('a', 'none', forge: 'gitlab')];
+        $this->assertSame(['glab', 'opencode', 'orca'], $this->doctor()->requiredClis($projects));
     }
 
     public function testAGitlabOnlySetupNeedsGlabNotGh(): void

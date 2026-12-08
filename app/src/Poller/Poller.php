@@ -159,14 +159,16 @@ final class Poller
     private function checkFailureSignal(TaskCtx $ctx): ?State
     {
         $task = $ctx->task;
-        if (null === $ctx->cfg->testing->failureSignal || null === $task->needsTestingEnteredAt) {
+        // A project without a tracker never has a failure signal (Config refuses one).
+        $tracker = $ctx->cfg->tracker;
+        if (null === $tracker || null === $ctx->cfg->testing->failureSignal || null === $task->needsTestingEnteredAt) {
             return null;
         }
         $baseline = new \DateTimeImmutable($task->needsTestingEnteredAt);
         $lastHandled = null !== $task->lastHandledSignalAt
             ? new \DateTimeImmutable($task->lastHandledSignalAt)
             : new \DateTimeImmutable('@0');
-        $provider = $this->providers->get($ctx->cfg->tracker->provider);
+        $provider = $this->providers->get($tracker->provider);
         $events = array_values(array_filter(
             $provider->failureSignalEvents($task, $ctx->cfg),
             static fn (\DateTimeImmutable $stamp) => $stamp > $baseline && $stamp > $lastHandled,
@@ -299,7 +301,7 @@ final class Poller
             return;
         }
         if (null !== $task->issue) {
-            $ghIssue = 'github' === $ctx->cfg->tracker->provider ? $task->issue->key : null;
+            $ghIssue = 'github' === $ctx->cfg->tracker?->provider ? $task->issue->key : null;
             $ctx->agents->setWorktreeDisplayName($task->worktreePath, $task->issue->key, $ghIssue);
         }
         $healed = false;
@@ -433,7 +435,9 @@ final class Poller
         $agentCount = $task->displayCache->agentCount;
         $agentActivity = $task->displayCache->agentActivity;
 
-        if (null !== $task->issue) {
+        // An issue's task in a project that has since dropped its tracker
+        // keeps its last known status: nothing left to ask.
+        if (null !== $task->issue && null !== $cfg->tracker) {
             $previous = $task->displayCache->trackerStatus;
             try {
                 $trackerStatus = null !== $trackerStatuses && isset($trackerStatuses[$task->issue->key])
@@ -492,6 +496,9 @@ final class Poller
      */
     private function fetchTrackerStatuses(ProjectConfig $cfg, Store $store): array
     {
+        if (null === $cfg->tracker) {
+            return [];
+        }
         $issues = [];
         foreach ($store->allTasks($cfg->name) as $task) {
             if (null !== $task->issue) {
