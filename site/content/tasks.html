@@ -107,6 +107,17 @@ pablo task:attach draft
 
 <p>Turns a worktree you created yourself into a PABLO task, starting in the state you choose. It only writes the task record: no branch, no worktree, no agent, no pull request change. Requirements: run it inside a worktree (not the primary checkout), on a branch that isn't the primary one and isn't already a task, in a repository that belongs to a project (or pass <code>--project &lt;name&gt;</code>).</p>
 
+<h2 id="attach-an-issue">Attach an issue</h2>
+
+<pre><code class="language-bash">pablo task:attach-issue https://github.com/acme/wallet-kit/issues/45
+pablo task:attach-issue 45 fix-login            # GitHub/GitLab/Gitea: the issue number
+pablo task:attach-issue WK-45 --replace         # Jira/Linear: the key; swap the issue the task had
+</code></pre>
+
+<p>Links an issue of the project's tracker to a task that has none: one started from a prompt, or a worktree you <a href="#adopt-an-existing-worktree">adopted</a>. PABLO reads the issue's title and link from the tracker, and only writes the task record: the branch, the worktree, the state and the prompt stay as they are, no agent is launched, and the tracker itself is never changed. From then on the task shows the issue's status, and the agents launched next (a <a href="#relaunch-an-agent">relaunched</a> task-analyst included) work from the issue rather than the prompt.</p>
+
+<p>The issue must belong to the task's project (its URL or key is checked against the project's tracker), and must not already be attached to another task. A task that already has an issue keeps it unless you pass <code>--replace</code>. A project with <code>issue_tracker.provider: none</code> has no issue to attach.</p>
+
 <h2 id="relaunch-an-agent">Relaunch an agent</h2>
 
 <pre><code class="language-bash">pablo task:relaunch                       # everything the current state launches
