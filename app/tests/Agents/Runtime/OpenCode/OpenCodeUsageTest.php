@@ -56,6 +56,31 @@ final class OpenCodeUsageTest extends TestCase
         $this->assertSame(['anthropic/claude', 'openrouter/x'], $snapshot->models);
     }
 
+    public function testReadsOpenCode25FlatExport(): void
+    {
+        $baseMs = (int) (new \DateTimeImmutable(self::LAUNCHED))->format('U') * 1000;
+        $usage = $this->usage(
+            static fn (): ProbeResult => new ProbeResult(0, self::sessionListPayload($baseMs)),
+            static fn (string $id): ProbeResult => new ProbeResult(0, self::flatExportPayload($id, $baseMs)),
+        );
+
+        $snapshot = $usage->harvest('/wt', self::LAUNCHED, substr(hash('sha256', 'hello world'), 0, 16));
+
+        $this->assertNotNull($snapshot);
+        $this->assertSame('exact', $snapshot->quality);
+        $this->assertSame('ses_a', $snapshot->sessionId);
+        $this->assertSame(3, $snapshot->input);
+        $this->assertSame(150, $snapshot->output);
+        $this->assertSame(30, $snapshot->reasoning);
+        $this->assertSame(1500, $snapshot->cacheRead);
+        $this->assertSame(200, $snapshot->cacheWrite);
+        // No `total` counter any more: the sum of every component.
+        $this->assertSame(1883, $snapshot->totalTokens);
+        $this->assertSame(0.25, $snapshot->cost);
+        $this->assertSame(['claude-agent/opus'], $snapshot->models);
+        $this->assertSame(40_000, $snapshot->spanMs);
+    }
+
     public function testNoCandidateSessionsYieldsNull(): void
     {
         $baseMs = (int) (new \DateTimeImmutable(self::LAUNCHED))->format('U') * 1000;
@@ -159,5 +184,36 @@ final class OpenCodeUsageTest extends TestCase
         ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES);
 
         return $json;
+    }
+
+    /** @return string JSON, the flat message shape of OpenCode 2.5's `session export` */
+    private static function flatExportPayload(string $sessionId, int $baseMs): string
+    {
+        $assistant = static fn (string $id, int $from, int $to, array $tokens, float $cost): array => [
+            'id' => $id,
+            'type' => 'assistant',
+            'agent' => 'task-analyst',
+            'model' => ['id' => 'opus', 'providerID' => 'claude-agent', 'variant' => 'default'],
+            'time' => ['created' => $baseMs + $from, 'completed' => $baseMs + $to],
+            'content' => [['type' => 'text', 'text' => 'done']],
+            'finish' => 'stop',
+            'cost' => $cost,
+            'tokens' => $tokens,
+        ];
+
+        return json_encode([
+            'info' => [
+                'id' => $sessionId,
+                'cost' => 0,
+                'tokens' => ['input' => 3, 'output' => 150, 'reasoning' => 30, 'cache' => ['read' => 1500, 'write' => 200]],
+            ],
+            'messages' => [
+                ['id' => 'msg_0', 'type' => 'agent-switched', 'agent' => 'task-analyst', 'time' => ['created' => $baseMs + 900]],
+                ['id' => 'msg_1', 'type' => 'user', 'text' => 'ses_a' === $sessionId ? 'hello world' : 'other', 'time' => ['created' => $baseMs + 950]],
+                $assistant('msg_2', 1000, 11_000, ['input' => 1, 'output' => 50, 'reasoning' => 10, 'cache' => ['read' => 500, 'write' => 150]], 0.1),
+                $assistant('msg_3', 11_000, 41_000, ['input' => 2, 'output' => 100, 'reasoning' => 20, 'cache' => ['read' => 1000, 'write' => 50]], 0.15),
+                ['id' => 'msg_4', 'type' => 'idle', 'outcome' => 'succeeded', 'time' => ['created' => $baseMs + 41_100]],
+            ],
+        ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_SLASHES);
     }
 }

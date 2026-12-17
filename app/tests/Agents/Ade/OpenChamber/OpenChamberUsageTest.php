@@ -40,6 +40,26 @@ final class OpenChamberUsageTest extends TestCase
         $this->assertSame(51_500, $snapshot->spanMs);
     }
 
+    public function testRowsWithoutUsageCountersYieldNullSoTheRuntimeAnswers(): void
+    {
+        $baseMs = (int) (new \DateTimeImmutable(self::LAUNCHED))->format('U') * 1000;
+        $runner = new FakeProcessRunner();
+        // OpenChamber 2.10's row: no tokens, cost or time.created.
+        $runner->probes = [new ProbeResult(0, json_encode([
+            'status' => 'ok',
+            'sessions' => [[
+                'id' => 'ses_a',
+                'directory' => '/wt',
+                'updated' => $baseMs + 31_000,
+                'agent' => 'task-analyst',
+                'model' => ['id' => 'opus', 'providerID' => 'claude-agent', 'variant' => 'default'],
+                'time' => ['created' => $baseMs + 500],
+            ]],
+        ], \JSON_THROW_ON_ERROR))];
+
+        $this->assertNull((new OpenChamberUsage($runner, new Time()))->harvest('/wt', self::LAUNCHED, null));
+    }
+
     public function testDaemonFailureYieldsNull(): void
     {
         $runner = new FakeProcessRunner();
