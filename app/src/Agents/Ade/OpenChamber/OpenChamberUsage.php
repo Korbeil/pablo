@@ -49,7 +49,10 @@ final class OpenChamberUsage implements UsageHarvesterInterface
             $windowStartS = $this->time->parseTs($launchedAt)->getTimestamp() - self::SESSION_GRACE_S;
             $hits = [];
             foreach ($sessions as $row) {
-                if (!\is_array($row)) {
+                // OpenChamber 2.10 rows lost their usage counters: a row
+                // without any is skipped so the runtime's storage answers
+                // instead of a run of zeros.
+                if (!\is_array($row) || !\is_array($row['tokens'] ?? null)) {
                     continue;
                 }
                 $createdMs = Numbers::int(self::arrayOf($row, 'time')['created'] ?? null);

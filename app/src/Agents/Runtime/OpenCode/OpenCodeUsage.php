@@ -117,8 +117,8 @@ final class OpenCodeUsage implements UsageHarvesterInterface
     /** @return array<string, mixed>|null */
     private function exportSession(string $sessionId): ?array
     {
-        // OpenCode v2 renamed the export to a session subcommand; its payload
-        // keeps the same `messages[].info.{role,tokens,…}` shape.
+        // OpenCode v2 renamed the export to a session subcommand; 2.5 then
+        // flattened its messages (see messageInfo()), both shapes are read.
         $probe = $this->runner->probe(['opencode', 'session', 'export', $sessionId]);
         if (0 !== $probe->exitCode) {
             return null;
@@ -148,8 +148,8 @@ final class OpenCodeUsage implements UsageHarvesterInterface
                 if (!\is_array($message)) {
                     continue;
                 }
-                $info = $message['info'] ?? null;
-                if (!\is_array($info) || 'assistant' !== ($info['role'] ?? null)) {
+                $info = self::messageInfo($message);
+                if ('assistant' !== self::roleOf($info)) {
                     continue;
                 }
                 $tokens = \is_array($info['tokens'] ?? null) ? $info['tokens'] : [];
@@ -161,7 +161,7 @@ final class OpenCodeUsage implements UsageHarvesterInterface
                 $cacheRead += Numbers::int($cache['read'] ?? null);
                 $cacheWrite += Numbers::int($cache['write'] ?? null);
                 $messageCost += Numbers::float($info['cost'] ?? null);
-                $modelId = (string) ($info['modelID'] ?? '');
+                $modelId = self::modelOf($info);
                 if ('' !== $modelId) {
                     $models[$modelId] = true;
                 }
@@ -188,7 +188,9 @@ final class OpenCodeUsage implements UsageHarvesterInterface
             reasoning: $reasoning,
             cacheRead: $cacheRead,
             cacheWrite: $cacheWrite,
-            totalTokens: $total,
+            // OpenCode 2.5 dropped the `total` counter; its total was the sum
+            // of every component.
+            totalTokens: $total > 0 ? $total : $input + $output + $reasoning + $cacheRead + $cacheWrite,
             cost: $cost,
             models: array_keys($models),
             sessionId: implode(',', array_keys($exports)),
@@ -210,19 +212,55 @@ final class OpenCodeUsage implements UsageHarvesterInterface
             return '';
         }
         foreach ($messages as $message) {
-            if (!\is_array($message)) {
+            if (!\is_array($message) || 'user' !== self::roleOf(self::messageInfo($message))) {
                 continue;
             }
-            $info = $message['info'] ?? null;
-            if (!\is_array($info) || 'user' !== ($info['role'] ?? null)) {
-                continue;
-            }
-            $text = self::textPartsOf(\is_array($message['parts'] ?? null) ? $message['parts'] : []);
+            $text = \is_string($message['text'] ?? null)
+                ? $message['text']
+                : self::textPartsOf(\is_array($message['parts'] ?? null) ? $message['parts'] : []);
 
             return '' === $text ? '' : PromptFingerprint::of($text);
         }
 
         return '';
+    }
+
+    /**
+     * The message's metadata: the `info` object of the legacy export
+     * (`{info: {role, tokens, cost, modelID, time}, parts}`), or the message
+     * itself in OpenCode 2.5's flat export (`{type, tokens, cost, model:
+     * {id, providerID}, time, content|text}`).
+     *
+     * @param array<array-key, mixed> $message
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function messageInfo(array $message): array
+    {
+        return \is_array($message['info'] ?? null) ? $message['info'] : $message;
+    }
+
+    /** @param array<array-key, mixed> $info */
+    private static function roleOf(array $info): string
+    {
+        return (string) ($info['role'] ?? $info['type'] ?? '');
+    }
+
+    /** @param array<array-key, mixed> $info */
+    private static function modelOf(array $info): string
+    {
+        $legacy = (string) ($info['modelID'] ?? '');
+        if ('' !== $legacy) {
+            return $legacy;
+        }
+        $model = \is_array($info['model'] ?? null) ? $info['model'] : [];
+        $id = (string) ($model['id'] ?? '');
+        $provider = (string) ($model['providerID'] ?? '');
+        if ('' === $id || '' === $provider) {
+            return $id;
+        }
+
+        return $provider.'/'.$id;
     }
 
     /**
