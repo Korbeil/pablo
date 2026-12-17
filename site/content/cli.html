@@ -12,6 +12,7 @@
     <tr><td><code>task:waiting [&lt;branch&gt;]</code></td><td>Pause the task, or resume it. <a href="page:tasks#pause-a-task">Guide</a></td></tr>
     <tr><td><code>task:state &lt;state&gt; [&lt;branch&gt;] [--no-trigger]</code></td><td>Force a state. <a href="page:tasks#force-a-state">Guide</a></td></tr>
     <tr><td><code>task:attach &lt;state&gt; [--project=&lt;name&gt;]</code> (alias <code>attach</code>)</td><td>In a worktree. Adopt a worktree PABLO didn't create. <a href="page:tasks#adopt-an-existing-worktree">Guide</a></td></tr>
+    <tr><td><code>task:attach-issue &lt;issue&gt; [&lt;branch&gt;] [--replace]</code></td><td>Link an issue of the project's tracker to the task (URL, Jira/Linear key, or GitHub/GitLab/Gitea number). <code>--replace</code> swaps an issue it already has. <a href="page:tasks#attach-an-issue">Guide</a></td></tr>
     <tr><td><code>task:relaunch [&lt;branch&gt;] [--only=&lt;agent&gt;]</code></td><td>Launch the agents of the task's current state again. <a href="page:tasks#relaunch-an-agent">Guide</a></td></tr>
     <tr><td><code>task:retrigger-ci [&lt;branch&gt;]</code></td><td>Re-run the GitHub Actions workflows of the branch (GitLab: a new merge request pipeline; Gitea: its Gitea Actions runs); the pull request goes back to draft. <a href="page:tasks#help-with-ci">Guide</a></td></tr>
     <tr><td><code>task:skip-ci [&lt;branch&gt;]</code></td><td>From <code>ci-red</code>. Ignore failing checks until the next <code>/pablo-commit-and-pr</code>. <a href="page:tasks#help-with-ci">Guide</a></td></tr>
@@ -24,7 +25,7 @@
 
 <h3 id="choosing-the-task">Choosing the task</h3>
 
-<p>Every command above that acts on an existing task (<code>task:waiting</code>, <code>task:state</code>, <code>task:yolo</code>, <code>task:relaunch</code>, <code>task:retrigger-ci</code>, <code>task:skip-ci</code>, <code>task:close</code>, <code>task:info</code>, <code>task:precommit-check</code>) picks it the same way:</p>
+<p>Every command above that acts on an existing task (<code>task:waiting</code>, <code>task:state</code>, <code>task:attach-issue</code>, <code>task:yolo</code>, <code>task:relaunch</code>, <code>task:retrigger-ci</code>, <code>task:skip-ci</code>, <code>task:close</code>, <code>task:info</code>, <code>task:precommit-check</code>) picks it the same way:</p>
 
 <ul>
   <li><b>Nothing given</b>: the task of the worktree you're in (<code>task:close</code> asks for confirmation first).</li>
