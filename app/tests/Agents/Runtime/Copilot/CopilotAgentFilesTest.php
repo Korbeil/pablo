@@ -75,7 +75,9 @@ final class CopilotAgentFilesTest extends TestCase
             $copilot->renderSkill(AgentTemplates::commandsDirFor($agentsDir).'/pablo-commit-and-pr.md'),
         );
         symlink($this->tmp.'/rendered/skills/pablo-commit-and-pr', $this->tmp.'/copilot/skills/pablo-commit-and-pr');
-        symlink(\dirname($agentsDir).'/skills/pablo-task', $this->tmp.'/copilot/skills/pablo-task');
+        foreach (['pablo-task', 'pablo-task-state'] as $skill) {
+            symlink(\dirname($agentsDir).'/skills/'.$skill, $this->tmp.'/copilot/skills/'.$skill);
+        }
     }
 
     /** @return list<\Pablo\Doctor\AgentFileStatus> */
@@ -103,7 +105,7 @@ final class CopilotAgentFilesTest extends TestCase
         $states = $this->states();
         $this->assertSame([
             'pablo-task-analyst', 'pablo-task-feedback', 'pablo-ci-analyst', 'pablo-pr-feedback', 'pablo-rebase-conflict-resolver',
-            'skill pablo-commit-and-pr', 'skill pablo-task',
+            'skill pablo-commit-and-pr', 'skill pablo-task', 'skill pablo-task-state',
         ], array_keys($states));
         $this->assertSame([AgentFileState::Ok], array_values(array_unique($states, \SORT_REGULAR)));
     }

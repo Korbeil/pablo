@@ -32,7 +32,7 @@ pablo system:doctor                          # checks the runtime and its genera
 <p>The default, and the only runtime OpenChamber can run. You need <a href="https://opencode.ai">OpenCode</a> 2.x set up with your usual model provider.</p>
 
 <ul>
-  <li><b>What is installed.</b> The agents, the <code>/pablo-commit-and-pr</code> command and the <code>pablo-task</code> skill, rendered into <code>~/.pablo/runtime/opencode/</code> and linked into <code>~/.config/opencode/</code>.</li>
+  <li><b>What is installed.</b> The agents, the <code>/pablo-commit-and-pr</code> command and the <code>pablo-task</code> and <code>pablo-task-state</code> skills, rendered into <code>~/.pablo/runtime/opencode/</code> and linked into <code>~/.config/opencode/</code>.</li>
   <li><b>Guardrails.</b> The agents' permissions are OpenCode frontmatter rules, enforced by OpenCode, and their step budget is OpenCode's own step limit (see <a href="page:agents#read-only-enforced">Read-only, enforced</a>).</li>
   <li><b>How they launch.</b> <code>opencode run -s &lt;session&gt; --model &lt;default_model&gt; --agent &lt;name&gt; '&lt;prompt&gt;'</code>, from the worktree.</li>
   <li><b>Sessions.</b> Each run gets a session id chosen by PABLO (<code>ses_pablo…</code>; <code>-s</code> creates the session under it), so the rebase log names the resolver's session as soon as it starts. <code>opencode -s &lt;session&gt;</code> reopens a run. Headless runs can be followed in OpenCode's web interface: see <a href="page:how-it-works#headless-opencode-web-ui">Follow headless OpenCode runs in the browser</a>.</li>
@@ -56,7 +56,7 @@ pablo system:doctor         # checks claude and the generated files
 
 <ul>
   <li><b>Prerequisite.</b> The <code>claude</code> command, logged in: the doctor runs <code>claude auth status</code>. Install it with <code>curl -fsSL https://claude.ai/install.sh | bash</code>.</li>
-  <li><b>What is installed.</b> <code>pablo system:generate-agents</code> writes all five agents into <code>~/.pablo/runtime/claude/agents.json</code>, which every launch passes with <code>--agents</code>. The installer links <code>~/.claude/commands/pablo-commit-and-pr.md</code> and <code>~/.claude/skills/pablo-task</code>.</li>
+  <li><b>What is installed.</b> <code>pablo system:generate-agents</code> writes all five agents into <code>~/.pablo/runtime/claude/agents.json</code>, which every launch passes with <code>--agents</code>. The installer links <code>~/.claude/commands/pablo-commit-and-pr.md</code>, <code>~/.claude/skills/pablo-task</code> and <code>~/.claude/skills/pablo-task-state</code>.</li>
   <li><b>Your own sessions.</b> The same agents are also rendered as <code>pablo-&lt;agent&gt;.md</code> files in <code>~/.pablo/runtime/claude/agents/</code> and linked into <code>~/.claude/agents/</code>, so they show up in <code>/agents</code> and the <code>@</code> picker. Those files only carry tool-level limits: the per-command shell denies (such as <code>git push</code>) are launch flags and apply only to PABLO's own launches.</li>
 </ul>
 
@@ -131,7 +131,7 @@ pablo system:doctor         # checks copilot and the generated files
 
 <ul>
   <li><b>Prerequisite.</b> The <code>copilot</code> command (<code>npm install -g @github/copilot</code>), logged in once with <code>copilot login</code>. The doctor only runs <code>copilot --version</code>: Copilot has no non-interactive login check, so a run fails if you're logged out.</li>
-  <li><b>What is installed.</b> <code>pablo system:generate-agents</code> renders <code>~/.pablo/runtime/copilot/agents/pablo-&lt;agent&gt;.agent.md</code> for the five agents, linked into <code>~/.copilot/agents/</code>; the <code>pablo-commit-and-pr</code> and <code>pablo-task</code> skills go into <code>~/.copilot/skills/</code> (under <code>COPILOT_HOME</code> when set).</li>
+  <li><b>What is installed.</b> <code>pablo system:generate-agents</code> renders <code>~/.pablo/runtime/copilot/agents/pablo-&lt;agent&gt;.agent.md</code> for the five agents, linked into <code>~/.copilot/agents/</code>; the <code>pablo-commit-and-pr</code>, <code>pablo-task</code> and <code>pablo-task-state</code> skills go into <code>~/.copilot/skills/</code> (under <code>COPILOT_HOME</code> when set).</li>
   <li><b>Visible on purpose.</b> The agents go where your own Copilot sessions can pick them, prefixed <code>pablo-</code>.</li>
   <li><b>What an agent file holds.</b> <code>name</code>, <code>description</code> and <code>tools</code> (Copilot aliases: <code>read</code>, <code>search</code>, <code>execute</code>, <code>web</code>, <code>edit</code>), and no <code>model:</code> line: in Copilot an agent file's model would override <code>--model</code>.</li>
 </ul>

@@ -48,11 +48,12 @@ pr_description_locale: en
 # The runtime: the agent CLI that runs the agents. With claude-code, PABLO launches
 # `claude -p` with its agents from ~/.pablo/runtime/claude/agents.json, links the
 # agents into ~/.claude/agents as pablo-<agent> (visible in /agents and the
-# @ picker), links /pablo-commit-and-pr and the pablo-task skill into ~/.claude, and needs a Claude model above, e.g.
+# @ picker), links /pablo-commit-and-pr and the pablo-task* skills into ~/.claude,
+# and needs a Claude model above, e.g.
 #   default_model: sonnet
 # With copilot, PABLO launches `copilot -p` with its agents linked into
 # ~/.copilot/agents as pablo-<agent> (so you can run them yourself too),
-# links /pablo-commit-and-pr and pablo-task as Copilot skills, and needs a
+# links /pablo-commit-and-pr and pablo-task* as Copilot skills, and needs a
 # Copilot model above, e.g.
 #   default_model: claude-sonnet-5.5
 # Re-run `pablo system:install` after changing it. Also settable with

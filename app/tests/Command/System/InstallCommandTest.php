@@ -40,8 +40,8 @@ final class InstallCommandTest extends TestCase
         $this->assertStringNotContainsString('created', $again);
         $this->assertStringNotContainsString('updated', $again);
         $this->assertStringContainsString("pablo command\n  = unchanged ~/.local/bin/pablo\n", $again);
-        $this->assertStringContainsString('= 5 agents, 1 command, 1 skill unchanged', $again);
-        $this->assertStringContainsString('= 7 links unchanged', $again);
+        $this->assertStringContainsString('= 5 agents, 1 command, 2 skills unchanged', $again);
+        $this->assertStringContainsString('= 8 links unchanged', $again);
         $this->assertStringContainsString('= 5 units unchanged', $again);
         $this->assertMatchesRegularExpression('/Nothing changed: \d+ files and links already up to date\./', $again);
         $this->assertContains('systemctl --user restart pablo-web.service', $this->serviceCalls(), 'restarted all the same: the binary may be new');

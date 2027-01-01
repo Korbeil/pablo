@@ -75,7 +75,9 @@ final class ClaudeCodeAgentFilesTest extends TestCase
         $command = $this->tmp.'/rendered/pablo-commit-and-pr.md';
         file_put_contents($command, $claude->renderCommand(AgentTemplates::commandsDirFor($agentsDir).'/pablo-commit-and-pr.md'));
         symlink($command, $this->tmp.'/claude/commands/pablo-commit-and-pr.md');
-        symlink(\dirname($agentsDir).'/skills/pablo-task', $this->tmp.'/claude/skills/pablo-task');
+        foreach (['pablo-task', 'pablo-task-state'] as $skill) {
+            symlink(\dirname($agentsDir).'/skills/'.$skill, $this->tmp.'/claude/skills/'.$skill);
+        }
     }
 
     /** @return array<string, AgentFileState> every pablo-<agent> row in $state */
@@ -116,6 +118,7 @@ final class ClaudeCodeAgentFilesTest extends TestCase
             ...self::agentStates(AgentFileState::Ok),
             '/pablo-commit-and-pr' => AgentFileState::Ok,
             'skill pablo-task' => AgentFileState::Ok,
+            'skill pablo-task-state' => AgentFileState::Ok,
         ], $this->states());
     }
 
@@ -130,7 +133,7 @@ final class ClaudeCodeAgentFilesTest extends TestCase
             putenv('PABLO_CLAUDE_DIR');
             putenv('CLAUDE_CONFIG_DIR');
         }
-        $this->assertSame(['agents.json', ...array_keys(self::agentStates(AgentFileState::Ok)), '/pablo-commit-and-pr', 'skill pablo-task'], array_map(static fn ($r) => $r->agent, $results));
+        $this->assertSame(['agents.json', ...array_keys(self::agentStates(AgentFileState::Ok)), '/pablo-commit-and-pr', 'skill pablo-task', 'skill pablo-task-state'], array_map(static fn ($r) => $r->agent, $results));
     }
 
     public function testNothingInstalledIsAHardFailure(): void

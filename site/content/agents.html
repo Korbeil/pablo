@@ -66,9 +66,16 @@
 
 <aside class="callout note"><p>It's called <code>/pablo-commit-and-pr</code> rather than <code>/commit-and-pr</code> so it can live next to a personal <code>/commit-and-pr</code> command you may already have.</p></aside>
 
-<h2>The skill</h2>
+<h2>The skills</h2>
 
-<p>The <b><code>pablo-task</code></b> skill teaches your other agents one thing: how to create a PABLO task (<code>pablo task:start</code> with an issue link, or <code>--project</code> and a prompt). The installer links it into <code>~/.config/opencode/skill/</code>, into <code>~/.claude/skills/</code> under Claude Code, or into <code>~/.copilot/skills/</code> under Copilot.</p>
+<p>Two skills teach your other agents the CLI:</p>
+
+<ul>
+  <li><b><code>pablo-task</code></b>: create a PABLO task (<code>pablo task:start</code> with an issue link, or <code>--project</code> and a prompt).</li>
+  <li><b><code>pablo-task-state</code></b>: change a task's state when you ask for it (<code>pablo task:state</code>, <code>task:waiting</code>, <code>task:skip-ci</code>).</li>
+</ul>
+
+<p>The installer links them into <code>~/.config/opencode/skill/</code>, into <code>~/.claude/skills/</code> under Claude Code, or into <code>~/.copilot/skills/</code> under Copilot.</p>
 
 <h2 id="other-runtimes">Under Claude Code and Copilot CLI</h2>
 
